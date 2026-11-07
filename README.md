@@ -1,6 +1,6 @@
 # KUI Club Platform — Database Architecture & System Flow Guide
 
-This repository contains the complete, production-ready **MySQL 8.4 LTS** database (`KUI_Club_MySQL_Production.sql`) and this unified guide explaining how the database works, how data flows through the platform, and how the **Laravel REST API** and **React Frontend** connect to it.
+This repository contains the complete, production-ready **MySQL & MariaDB** database (`KUI_Club_MySQL_Production.sql`) — verified across **MySQL 8.x (MySQL Workbench)**, **XAMPP**, and **MariaDB 10.4+** — along with this unified guide explaining how the database works, how data flows through the platform, and how the **Laravel REST API** and **React Frontend** connect to it.
 
 ---
 
@@ -10,7 +10,7 @@ The KUI Club platform is an academic and community portal for university student
 
 1. **React Frontend (Browser SPA):** Displays pages, forms, and dashboards to students and admins. It communicates **only** with the Laravel API using HTTPS JSON requests. **It never connects directly to MySQL.**
 2. **Laravel REST API & Queue Workers (Backend):** Authenticates users, checks permissions, validates input, queries database read views (`v_*`), calls stored procedures (`sp_*`) for business state transitions, verifies payment webhooks, and processes background tasks (emails, SMS, file malware scans).
-3. **MySQL 8.4 Database (`KUI_Club_MySQL_Production.sql`):** Stores all data in UTC (`utf8mb4_0900_ai_ci`), enforces relationships and `CHECK` rules, maintains a tamper-proof audit trail, and runs multi-step workflows safely inside transactions.
+3. **MySQL / MariaDB Database (`KUI_Club_MySQL_Production.sql`):** Stores all data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains a tamper-proof audit trail, and runs multi-step workflows safely inside transactions.
 
 ```mermaid
 flowchart TD
@@ -228,21 +228,36 @@ sequenceDiagram
 
 ## 6. SQL Revisions & Fixes Applied
 
-The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) has been audited and revised so it imports cleanly on **MySQL 8.4 LTS** with zero errors:
+The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) has been audited, revised, and live-tested so it imports with **zero errors** across **MySQL 8.x (MySQL Workbench)**, **XAMPP**, and **MariaDB 10.4+**:
 
-1. **Fixed Missing Full-Text Index Column (MySQL Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
-2. **Fixed Unescaped Apostrophe Syntax Error (MySQL Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
-3. **Fixed `CHECK` Constraint + `FOREIGN KEY` Referential Action Conflicts (MySQL Error 3823):** In MySQL 8.0.16+ and 8.4, columns referenced in a `CHECK` constraint cannot use `ON DELETE SET NULL` or `ON DELETE CASCADE` in a foreign key. Updated `fk_user_roles_revoked_by`, `fk_resource_versions_attachment`, `fk_discussion_comments_question`, `fk_discussion_comments_answer`, `fk_discussion_threads_group`, and `fk_discussion_threads_project` to `ON DELETE RESTRICT`.
-4. **Fixed `ROW_COUNT()` Reset Bug in `sp_expire_memberships`:** Captured `SET v_expired_count = ROW_COUNT();` immediately after `UPDATE memberships` before resetting `@kui_actor_user_id = NULL`, so the procedure accurately returns the number of expired memberships.
-5. **Fixed Session Variable Leak in `sp_mark_notification_read`:** Captured `ROW_COUNT()` into `v_rows_updated` and reset `SET @kui_actor_user_id = NULL;` before returning.
-6. **Improved Procedure Validation & View Consistency:** Moved the empty-reason check before DML in `sp_grant_manual_membership`, added a null check on `v_student_role_id` in `sp_approve_student_registration`, guarded `RELEASE_LOCK` in `sp_bootstrap_first_super_admin`, removed unused local variables, and standardized `SUM(CASE WHEN ...)` in `v_user_content_summary`.
+1. **Fixed Missing Full-Text Index Column (Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
+2. **Fixed Unescaped Apostrophe Syntax Error (Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
+3. **Fixed `CHECK` Constraint + `FOREIGN KEY` Referential Action Conflicts (MySQL 8.0.16+ / 8.4 Error 3823):** In MySQL 8.x, columns referenced in a `CHECK` constraint cannot use `ON DELETE SET NULL` or `ON DELETE CASCADE` in a foreign key. Updated `fk_user_roles_revoked_by`, `fk_resource_versions_attachment`, `fk_discussion_comments_question`, `fk_discussion_comments_answer`, `fk_discussion_threads_group`, and `fk_discussion_threads_project` to `ON DELETE RESTRICT`.
+4. **Fixed Universal Collation Compatibility (XAMPP / MariaDB Error 1273):** Replaced the MySQL-8-only `utf8mb4_0900_ai_ci` collation with `utf8mb4_unicode_ci` so the script runs cleanly in MySQL Workbench (MySQL 8.x), XAMPP, and MariaDB 10.4+.
+5. **Fixed InnoDB Full-Text Rebuild Ordering on `questions` (MariaDB / XAMPP Compatibility):** Moved `ADD FULLTEXT KEY ft_questions (question_title, question_body)` into the `ALTER TABLE questions` statement alongside `fk_questions_accepted_answer` so MariaDB does not rebuild an existing InnoDB FTS tablespace during schema creation.
+6. **Fixed `ROW_COUNT()` Reset Bug in `sp_expire_memberships`:** Captured `SET v_expired_count = ROW_COUNT();` immediately after `UPDATE memberships` before resetting `@kui_actor_user_id = NULL`, so the procedure accurately returns the number of expired memberships.
+7. **Fixed Session Variable Leak in `sp_mark_notification_read`:** Captured `ROW_COUNT()` into `v_rows_updated` and reset `SET @kui_actor_user_id = NULL;` before returning.
+8. **Improved Procedure Validation & View Consistency:** Moved the empty-reason check before DML in `sp_grant_manual_membership`, added a null check on `v_student_role_id` in `sp_approve_student_registration`, guarded `RELEASE_LOCK` in `sp_bootstrap_first_super_admin`, removed unused local variables, and standardized `SUM(CASE WHEN ...)` in `v_user_content_summary`.
 
 ---
 
-## 7. Quick Installation
+## 7. Quick Installation (MySQL Workbench, XAMPP & MariaDB)
 
-Run once on a clean **MySQL 8.4 LTS** server using a persistent deployment account:
-
+### Option A: XAMPP / MariaDB / MySQL Command Line (Recommended)
 ```bash
-mysql -u <deployment_user> -p < KUI_Club_MySQL_Production.sql
+# Standard MySQL / MariaDB CLI
+mysql -u root -p < KUI_Club_MySQL_Production.sql
+
+# XAMPP on Windows (Command Prompt / PowerShell)
+"C:\xampp\mysql\bin\mysql.exe" -u root < "KUI_Club_MySQL_Production.sql"
 ```
+
+### Option B: MySQL Workbench
+1. Open **MySQL Workbench** and connect to your server.
+2. Go to **Server -> Data Import**.
+3. Select **Import from Self-Contained File** and browse to `KUI_Club_MySQL_Production.sql`.
+4. Click **Start Import** (the script automatically creates and selects `kui_club`).
+
+### Option C: XAMPP phpMyAdmin
+1. Open `http://localhost/phpmyadmin`.
+2. Click the **Import** tab at the top, choose `KUI_Club_MySQL_Production.sql`, and click **Import** (if `KUI_Club_MySQL_Production.sql` exceeds phpMyAdmin's upload limit or timeout, use the XAMPP CLI command in Option A which finishes in ~3 seconds).

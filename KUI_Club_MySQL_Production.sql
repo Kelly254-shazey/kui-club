@@ -1,6 +1,7 @@
 -- ============================================================================
--- KUI CLUB PLATFORM — SINGLE-FILE MYSQL 8.4 INSTALLER
--- Run once on a clean MySQL 8.4 schema using a persistent deployment/definer account.
+-- KUI CLUB PLATFORM — SINGLE-FILE MYSQL & MARIADB INSTALLER
+-- Compatible with MySQL 8.x (MySQL Workbench), XAMPP, and MariaDB 10.4+.
+-- Run once on a clean schema using a persistent deployment/definer account.
 -- Review README.md first for system flows, architecture, and production setup.
 -- ============================================================================
 
@@ -12,9 +13,9 @@
 
 CREATE DATABASE IF NOT EXISTS kui_club
   CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
+  COLLATE utf8mb4_unicode_ci;
 USE kui_club;
-SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET time_zone = '+00:00';
 
 -- Deployment marker. The application must not read or write secrets here.
@@ -678,7 +679,6 @@ CREATE TABLE questions (
   question_body MEDIUMTEXT NOT NULL,
   accepted_answer_id BIGINT UNSIGNED NULL,
   PRIMARY KEY (content_id),
-  FULLTEXT KEY ft_questions (question_title, question_body),
   KEY ix_questions_category (question_category_id, content_id),
   KEY ix_questions_course (course_unit_id, content_id),
   CONSTRAINT fk_questions_content FOREIGN KEY (content_id) REFERENCES content_items(content_id) ON DELETE CASCADE,
@@ -844,7 +844,8 @@ CREATE TABLE discussion_posts (
 -- Added after both sides of the Q&A relationship exist to resolve the accepted-answer cycle.
 ALTER TABLE questions
   ADD CONSTRAINT fk_questions_accepted_answer
-  FOREIGN KEY (accepted_answer_id) REFERENCES answers(content_id) ON DELETE SET NULL;
+  FOREIGN KEY (accepted_answer_id) REFERENCES answers(content_id) ON DELETE SET NULL,
+  ADD FULLTEXT KEY ft_questions (question_title, question_body);
 -- =========================== END 03_collaboration_community.sql ===========================
 
 -- ========================== BEGIN 04_events_membership_payments.sql ==========================
