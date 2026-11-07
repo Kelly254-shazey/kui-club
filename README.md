@@ -1,212 +1,248 @@
-# KUI Club Platform — MySQL 8.4 Production Database
+# KUI Club Platform — Database Architecture & System Flow Guide
 
-Welcome to the official database repository for the **KUI Club Website Platform**. This repository contains the complete, error-free **MySQL 8.4 LTS** database installer, modular SQL source files, automated verification scripts, and plain-English engineering documentation.
-
----
-
-## 1. What This Database Does (In Plain English)
-
-The KUI Club platform serves university students (starting with Computing and Informatics) as a central hub for learning, building projects together, and participating in club activities. The database is organized into **five simple areas**:
-
-1. **Identity & Access (`01_identity_access.sql`)** — Handles student sign-ups using approved university email domains, email verification, user profiles, and Role-Based Access Control (Student, Group Leader, Trusted Contributor, Moderator, Admin, Super Admin).
-2. **Learning Resources & Project Showcase (`02_content_learning_projects.sql`)** — Stores lecture notes, past papers, tutorials, and student projects, along with file scan states, versions, comments, and 1–5 star ratings.
-3. **Collaboration, Q&A & Coding Groups (`03_collaboration_community.sql`)** — Lets students pitch project ideas, request or invite collaborators, ask and answer course/programming questions, form coding groups (with automatic team-size limits), and post in discussion forums.
-4. **Events, Announcements & Paid Memberships (`04_events_membership_payments.sql`)** — Manages club events (hackathons, workshops, coding nights) with automatic capacity and waitlist promotion, club announcements, and optional paid KUI memberships backed by verified payment webhooks.
-5. **Notifications, Moderation & Audit Trail (`05_notifications_moderation_audit.sql`)** — Powers in-app/email/SMS notifications, a transactional outbox for background workers, content reporting and appeals, and a tamper-proof (append-only) audit log.
+This repository contains the complete, production-ready **MySQL 8.4 LTS** database (`KUI_Club_MySQL_Production.sql`) and this unified guide explaining how the database works, how data flows through the platform, and how the **Laravel REST API** and **React Frontend** connect to it.
 
 ---
 
-## 2. How the Whole System Flows Together
+## 1. System Overview (In Plain English)
 
-The platform uses **two separate applications** that talk to one private MySQL database through a strict security boundary:
+The KUI Club platform is an academic and community portal for university students (starting with the Department of Computing and Informatics). It runs as **three clearly separated layers**:
 
-- **React Frontend (SPA):** Runs in the student's browser. It displays pages and forms and sends JSON requests to the Laravel API. **It never connects to MySQL directly.**
-- **Laravel REST API & Queue Workers:** Validates requests, checks permissions, queries database read views (`v_*`), and calls database stored procedures (`sp_*`) for important state changes.
-- **MySQL 8.4 Database:** Enforces data rules, foreign keys, `CHECK` constraints, triggers, audit logs, and atomic transactions.
+1. **React Frontend (Browser SPA):** Displays pages, forms, and dashboards to students and admins. It communicates **only** with the Laravel API using HTTPS JSON requests. **It never connects directly to MySQL.**
+2. **Laravel REST API & Queue Workers (Backend):** Authenticates users, checks permissions, validates input, queries database read views (`v_*`), calls stored procedures (`sp_*`) for business state transitions, verifies payment webhooks, and processes background tasks (emails, SMS, file malware scans).
+3. **MySQL 8.4 Database (`KUI_Club_MySQL_Production.sql`):** Stores all data in UTC (`utf8mb4_0900_ai_ci`), enforces relationships and `CHECK` rules, maintains a tamper-proof audit trail, and runs multi-step workflows safely inside transactions.
 
 ```mermaid
 flowchart TD
-    subgraph Browser["1. Student Browser"]
-        React["React Frontend (SPA)"]
+    subgraph Client["1. Student / Admin Browser"]
+        React["React SPA Frontend"]
     end
 
-    subgraph Backend["2. Application Backend"]
-        Laravel["Laravel REST API (/api/v1)"]
+    subgraph Backend["2. Laravel Application Layer"]
+        API["Laravel REST API (/api/v1)"]
         Worker["Laravel Queue Workers"]
     end
 
-    subgraph Database["3. Private Network Database"]
-        MySQL[("MySQL 8.4 LTS\n71 Tables | 37 Views\n38 Procedures | 59 Triggers")]
+    subgraph Database["3. Private MySQL 8.4 Database"]
+        Views["37 Read Views (v_*)"]
+        Procs["38 Stored Procedures (sp_*)"]
+        Tables[("71 Base Tables\n+ 59 Triggers")]
         Outbox[("outbox_events &\nnotifications")]
     end
 
     subgraph External["4. External Services"]
-        Pay["Payment Provider\n(Signed Webhooks)"]
-        Store["Private Object Storage\n& Malware Scanner"]
+        Storage["Private Object Storage\n+ Malware Scanner"]
+        Gateway["Payment Gateway\n(Signed Webhooks)"]
         Mail["Email / SMS Provider"]
     end
 
-    React <-->|"HTTPS JSON + Sanctum Cookie"| Laravel
-    Laravel -->|"Read Queries (v_* Views)\n& Safe Writes (sp_* Procedures)"| MySQL
-    MySQL -->|"Triggers & Procedures Write"| Outbox
+    React <-->|"HTTPS JSON + Sanctum Auth"| API
+    API -->|"Fast Read Queries"| Views
+    API -->|"Safe State Transitions"| Procs
+    Views --> Tables
+    Procs --> Tables
+    Tables -->|"Triggers & Procedures Emit"| Outbox
     Outbox -->|"Polled with SKIP LOCKED"| Worker
-    Worker -->|"Send Emails / SMS"| Mail
-    Worker -->|"Quarantine & Scan Files"| Store
-    Pay -->|"Verified Webhook Callback"| Laravel
+    Worker -->|"Quarantine & Scan Uploads"| Storage
+    Worker -->|"Send Emails & SMS"| Mail
+    Gateway -->|"Signed Webhook Callback"| API
 ```
 
 ---
 
-## 3. Core Database Workflows (Step-by-Step)
+## 2. Database Inventory at a Glance
 
-Every major action on the platform follows a predictable, safe flow through stored procedures (`sp_*`) so data can never be left in a broken or half-finished state.
+| Database Object | Count | Role in the System |
+| :--- | :---: | :--- |
+| **Tables** | **71** | Canonical InnoDB storage across Identity, Content, Community, Events, Memberships, and Audit. |
+| **Read Views (`v_*`)** | **37** | Pre-joined `SQL SECURITY INVOKER` read models for clean, fast API queries. |
+| **Triggers** | **59** | Normalize emails/IDs, guard protected statuses, update group capacity, and write append-only audit logs. |
+| **Stored Procedures (`sp_*`)** | **38** | Atomic, permission-checked workflows for every critical business action. |
+| **Scheduled Events (`ev_*`)** | **3** | Optional maintenance jobs for membership and announcement expiry (created `DISABLE` by default). |
+| **Full-Text Indexes (`ft_*`)** | **12** | Fast keyword search across resources, projects, ideas, Q&A, coding groups, events, and announcements. |
 
-### 3.1 Student Registration & Approval Flow
-1. **Sign Up (`sp_register_student`):** A student submits their university email, registration number, and password. Laravel hashes the password and verification token and calls `sp_register_student`. The database checks `email_domain_policies` to confirm the email domain is allowed and creates the user in `pending_verification` status.
-2. **Verify Email (`sp_verify_student_email`):** The student clicks the verification link in their email. Laravel hashes the token and calls `sp_verify_student_email`.
-   - If the email domain does **not** require manual approval, the account immediately becomes `active` and receives the `student` role.
-   - If manual approval **is** required, the account moves to `pending_approval`.
-3. **Admin Approval (`sp_approve_student_registration`):** An admin reviews the pending student and calls `sp_approve_student_registration`, activating the account and granting the `student` role.
+---
+
+## 3. Step-by-Step System Flows
+
+Every core feature follows a strict, predictable flow from the student's browser through Laravel into MySQL.
+
+### Flow 1: Student Registration, Email Verification & Approval
+Only students with an approved university email domain (configured in `email_domain_policies`) can sign up. Passwords and tokens are hashed by Laravel before reaching MySQL.
 
 ```mermaid
 flowchart LR
-    A["Student Submits Sign-Up"] --> B["sp_register_student\n(Status: pending_verification)"]
-    B --> C["Student Clicks Email Link\nsp_verify_student_email"]
-    C -->|"Auto-Approve Policy"| D["Account Active\n+ 'student' Role Assigned"]
-    C -->|"Manual Approval Policy"| E["Status: pending_approval"]
-    E --> F["Admin Runs\nsp_approve_student_registration"]
+    A["1. Student Signs Up\nPOST /api/v1/auth/register"] --> B["2. CALL sp_register_student\nValidates email domain policy\nCreates user ('pending_verification')"]
+    B --> C["3. Student Clicks Email Link\nCALL sp_verify_student_email"]
+    C -->|"Auto-Approve Domain"| D["4a. Account 'active'\n+ 'student' Role Assigned"]
+    C -->|"Manual Review Domain"| E["4b. Status: 'pending_approval'"]
+    E --> F["5. Admin Approves\nCALL sp_approve_student_registration"]
     F --> D
 ```
 
+- **First Super Admin Bootstrap:** Once the first administrator has verified their email, a DBA runs `CALL sp_bootstrap_first_super_admin(user_id)` **once**. The procedure permanently locks itself once a Super Admin exists and is never exposed to the API.
+- **Role & Account Management:** Admins manage roles via `sp_assign_user_role` and `sp_revoke_user_role`, and account states via `sp_set_user_account_status`. The database prevents anyone from revoking or suspending the **last active Super Administrator**.
+- **Password Reset:** `sp_reset_password_with_token` consumes a one-time reset token hash, updates the password hash, and immediately revokes all active login sessions for that user.
+
 ---
 
-### 3.2 Uploading & Publishing Academic Resources
-1. **Create Draft:** Laravel creates a parent row in `content_items` (`status = 'draft'`) and a matching row in `academic_resources` inside one transaction.
-2. **Quarantine & Scan File:** The file is uploaded to private storage with `scan_status = 'pending'`. A background worker checks the file for malware and marks `scan_status = 'clean'` and `storage_status = 'available'` in `content_attachments`.
-3. **Request Publication (`sp_request_content_publication`):**
-   - First, the procedure blocks publication if any attached file has not passed security scanning.
-   - If the uploader is a **Trusted Contributor** (or Admin), the resource is published immediately (`status = 'published'`).
-   - Otherwise, it moves to `pending_review` for a Moderator to approve via `sp_moderate_content`.
+### Flow 2: Uploading & Publishing Academic Resources (With File Quarantine)
+All user-generated items share a parent row in `content_items` and a matching child row (such as `academic_resources` or `projects`) with the same `content_id`. Uploaded files are never stored in MySQL or published before passing a malware scan.
 
 ```mermaid
 flowchart LR
-    A["Create Draft\n(content_items + academic_resources)"] --> B["Upload File to Quarantine\nScan -> Clean & Available"]
-    B --> C["Call sp_request_content_publication"]
-    C -->|"Trusted Contributor / Admin"| D["Published Immediately"]
-    C -->|"Regular Student"| E["Status: pending_review"]
-    E --> F["Moderator Runs\nsp_moderate_content('approve')"]
-    F --> D
+    A["1. Create Draft\nInsert content_items ('draft')\n+ academic_resources"] --> B["2. Upload to Quarantine\nInsert content_attachments\n(scan_status='pending')"]
+    B --> C["3. Worker Scans File\nUpdates scan_status='clean'\n& storage_status='available'"]
+    C --> D["4. Submit for Publication\nCALL sp_request_content_publication"]
+    D -->|"Trusted Contributor / Admin"| E["5a. Published Immediately"]
+    D -->|"Regular Student"| F["5b. Status: 'pending_review'"]
+    F --> G["6. Moderator Approves\nCALL sp_moderate_content"]
+    G --> E
 ```
 
 ---
 
-### 3.3 Coding Groups & Team Capacity Flow
-1. **Create Group (`sp_create_coding_group`):** A student creates a group with a maximum team size (`team_size_limit`) and is automatically added as the active `leader`.
-2. **Request to Join (`sp_request_group_join`):** Another student requests to join. The database verifies the group is `recruiting`, checks membership eligibility, and notifies the group leader.
-3. **Review Request (`sp_review_group_join_request`):** The group leader accepts or rejects the request. When the last open seat is filled, both the procedure and the `ai_group_members_capacity` trigger automatically switch the group status from `recruiting` to `full`.
-4. **Leave or Transfer Leadership (`sp_leave_group` / `sp_transfer_group_leadership`):** Members can leave at any time (which automatically re-opens the group to `recruiting` if a spot frees up). A leader must transfer leadership to another active member before leaving so a group is never left leaderless.
+### Flow 3: Student Projects, Comments & Ratings
+1. **Create & Publish:** A student creates a project (`content_items` + `projects`), attaches screenshots (`project_media`), tags technologies (`project_technologies`), and publishes via `sp_request_content_publication`.
+2. **Rate Project (`sp_rate_project`):**
+   - Any active student with `projects.rate` permission can rate a published public project from `1` to `5`.
+   - Project owners cannot rate their own projects.
+   - Each student has at most one active rating per project (updating their score if they rate again).
+   - `v_project_rating_summary` and `v_public_projects` automatically expose the live rating count and average score.
 
 ---
 
-### 3.4 Event Registration & Automatic Waitlist Flow
-1. **Publish Event (`sp_publish_event`):** An event manager publishes a draft event.
-2. **Register (`sp_register_for_event`):** The procedure locks the event row so concurrent requests cannot overbook seats:
-   - If seats are available (`registered < capacity`), the student is marked `registered`.
-   - If the event is full, the student is automatically placed on the waitlist (`waitlisted`).
-3. **Cancel & Auto-Promote (`sp_cancel_event_registration`):** If a registered student cancels, the database automatically finds the earliest `waitlisted` student, promotes them to `registered`, and queues a notification alerting them that they got a spot.
+### Flow 4: Project Ideas & Team Collaboration
+Students pitch project ideas (`project_ideas`) and form teams through two paths:
+- **Student Requests to Join (`sp_request_idea_collaboration` -> `sp_review_idea_collaboration`):** A student requests to collaborate on an open idea. The idea owner accepts or rejects the request. Accepting adds the student to `idea_collaborators` and moves the idea from `'open'` to `'in_progress'`.
+- **Owner Invites a Student (`idea_invitations` -> `sp_respond_to_idea_invitation`):** The idea owner invites a specific student, who accepts or declines.
+
+---
+
+### Flow 5: Q&A and Discussion Forums
+- **Questions & Answers:** Students post questions (`questions`) and answers (`answers`), and add comments (`discussion_comments`).
+- **Accepting the Best Answer (`sp_accept_question_answer`):** The question owner (or a Q&A moderator) marks one answer as accepted. The procedure unmarks any previously accepted answer and updates `questions.accepted_answer_id` in one transaction.
+- **Discussion Forums (`discussion_threads` & `discussion_posts`):** Supports general club forums, coding-group threads, and project-specific discussion threads.
+
+---
+
+### Flow 6: Coding Groups & Automatic Capacity Control
+Students create coding groups (`coding_groups`) with a maximum `team_size_limit`.
+
+```mermaid
+flowchart LR
+    A["1. Create Group\nsp_create_coding_group\n(Creator becomes 'leader')"] --> B["2. Request to Join\nsp_request_group_join\n(Checks eligibility & space)"]
+    B --> C["3. Leader Reviews\nsp_review_group_join_request"]
+    C -->|"Accepted & Seats Full"| D["Group Status -> 'full'"]
+    C -->|"Accepted & Seats Left"| E["Group Status -> 'recruiting'"]
+    D --> F["Member Leaves\nsp_leave_group"]
+    F -->|"Spot Opens Up"| E
+```
+
+- **Leadership Transfer (`sp_transfer_group_leadership`):** A group leader cannot leave a group without first transferring leadership to another active member, ensuring no group is ever left without a leader.
+
+---
+
+### Flow 7: Club Events, Capacity Locking & Automatic Waitlist Promotion
+1. **Publish or Cancel (`sp_publish_event` / `sp_cancel_event`):** Event managers publish draft events or cancel events (which automatically cancels active registrations and logs the reason).
+2. **Register (`sp_register_for_event`):**
+   - Locks the event row (`FOR UPDATE`) to prevent overbooking when many students register at once.
+   - Enforces event visibility (`public`, `members` requiring active KUI membership, or `private` requiring an accepted invitation via `sp_invite_user_to_event` and `sp_respond_to_event_invitation`).
+   - Enforces registration opening/closing timestamps.
+   - Marks the student `'registered'` if seats are available, or `'waitlisted'` if `capacity` is reached.
+3. **Cancel & Auto-Promote (`sp_cancel_event_registration`):**
+   - When a `'registered'` student cancels on a full event, the procedure automatically promotes the earliest `'waitlisted'` student to `'registered'` and sends them an in-app/outbox notification.
 
 ```mermaid
 flowchart TD
     A["Student Calls sp_register_for_event"] --> B{"Seats Available?"}
-    B -->|"Yes"| C["Status: registered"]
-    B -->|"No (At Capacity)"| D["Status: waitlisted"]
+    B -->|"Yes (registered < capacity)"| C["Status: 'registered'"]
+    B -->|"No (Event Full)"| D["Status: 'waitlisted'"]
     C --> E["Registered Student Cancels\nsp_cancel_event_registration"]
-    E --> F["Oldest Waitlisted Student\nAuto-Promoted to 'registered'\n+ Notification Sent"]
+    E --> F["Oldest Waitlisted Student\nPromoted to 'registered' + Notified"]
 ```
 
 ---
 
-### 3.5 Paid KUI Membership & Verified Payment Flow
-> **Important Rule:** KUI Membership is a dated subscription record in `memberships`, separate from RBAC roles. Membership is **never** activated from a browser redirect—only from a signature-verified payment webhook.
+### Flow 8: Paid KUI Membership & Verified Payment Webhooks
+> **Core Rule:** KUI Membership is a dated subscription record in `memberships`, separate from RBAC roles. Membership is **never** activated by a browser redirect—only after Laravel verifies the payment provider's cryptographic webhook signature.
 
-1. **Start Checkout (`sp_create_membership_checkout`):** Creates a `pending` membership and an `initiated` payment transaction protected by an `idempotency_key`.
-2. **Attach Provider Reference (`sp_record_provider_checkout`):** After Laravel initializes checkout with the payment gateway, it saves the provider reference and moves the payment to `pending`.
-3. **Process Webhook (`sp_process_verified_payment`):** When the payment provider sends a signed webhook, Laravel verifies the cryptographic signature and calls `sp_process_verified_payment`. The database verifies the event ID is not a duplicate, checks that the exact amount and currency match the plan, marks the payment `succeeded`, activates the membership for `duration_days`, and queues a high-priority confirmation notification.
-   - Failed payments call `sp_record_verified_payment_failure`.
-   - Chargebacks/reversals call `sp_reverse_verified_payment`, which revokes the membership.
+```mermaid
+sequenceDiagram
+    participant S as Student (React)
+    participant API as Laravel API
+    participant Pay as Payment Provider
+    participant DB as MySQL 8.4
 
----
-
-## 4. SQL Errors Fixed in This Revision
-
-The production SQL script (`KUI_Club_MySQL_Production.sql`) and modular files (`sql/*.sql`) have been thoroughly audited and revised to eliminate all syntax, DDL, and runtime logic errors:
-
-| # | Location | Original Issue | Fix Applied |
-| :--- | :--- | :--- | :--- |
-| **1** | `project_comments` (`02_content_learning_projects.sql`) | **MySQL Error 1072 (Missing Key Column):** `FULLTEXT KEY ft_project_comments_body (comment_body)` referenced `comment_body`, but the table's column is named `body`. | Updated full-text index definition to `FULLTEXT KEY ft_project_comments_body (body)`. |
-| **2** | `sp_review_group_join_request` (`08_business_logic.sql`) | **MySQL Error 1064 (Syntax Error):** Unescaped apostrophe in `'Only this group's leader...'` broke string parsing across the procedure block. | Escaped the single quote as `'Only this group''s leader...'`. |
-| **3** | `user_roles`, `academic_resource_versions`, `discussion_comments`, `discussion_threads` | **MySQL Error 3823 (`ER_CHECK_CONSTRAINT_CLAUSE_USING_FK_REFER_ACTION_COLUMN`):** MySQL 8.0.16+ and 8.4 forbid columns used inside a `CHECK` constraint from also having a `FOREIGN KEY` with `ON DELETE SET NULL` or `ON DELETE CASCADE` (`revoked_by`, `attachment_id`, `question_id`, `answer_id`, `group_id`, `project_id`). | Changed those 6 foreign keys to `ON DELETE RESTRICT`, preserving all `CHECK` constraints and matching the platform's soft-delete retention model. |
-| **4** | `sp_expire_memberships` (`08_business_logic.sql`) | **Row Count Bug:** `SET @kui_actor_user_id = NULL;` was executed *before* `SELECT ROW_COUNT() AS memberships_expired;`, causing `ROW_COUNT()` to always return `0`. | Captured `SET v_expired_count = ROW_COUNT();` immediately after `UPDATE memberships` before resetting the session variable. |
-| **5** | `sp_mark_notification_read` (`08_business_logic.sql`) | **Session Variable Leak:** Set `@kui_actor_user_id = p_user_id` without clearing it to `NULL` before returning, risking actor context leakage on pooled connections. | Captured `ROW_COUNT()` into `v_rows_updated` and reset `SET @kui_actor_user_id = NULL;` prior to returning. |
-| **6** | `sp_grant_manual_membership`, `sp_approve_student_registration`, `sp_bootstrap_first_super_admin`, `v_user_content_summary` | **Validation & Hygiene:** Reason validation in `sp_grant_manual_membership` ran after DML; `sp_approve_student_registration` lacked a null check on `v_student_role_id`; `v_user_content_summary` used implicit boolean sums; unused local variables existed in two procedures. | Moved validation before DML, added seed check, guarded `RELEASE_LOCK` in bootstrap handler, standardized `SUM(CASE WHEN ...)` in `v_user_content_summary`, and removed unused local variables. |
-
----
-
-## 5. Repository Structure
-
-```text
-.
-├── KUI_Club_MySQL_Production.sql          # Complete single-file MySQL 8.4 production installer
-├── README.md                              # Project overview, visual flows, and quick start
-├── sql/                                   # Modular SQL source files
-│   ├── 00_database.sql                    # Schema creation, UTF-8/UTC settings, schema_versions
-│   ├── 01_identity_access.sql             # Users, departments, email policies, sessions, MFA, RBAC
-│   ├── 02_content_learning_projects.sql   # Content parent, academic resources, projects, ratings
-│   ├── 03_collaboration_community.sql     # Project ideas, Q&A, coding groups, discussion forums
-│   ├── 04_events_membership_payments.sql  # Events, registrations, announcements, memberships, payments
-│   ├── 05_notifications_moderation_audit.sql # Notifications, reports, appeals, audit log, outbox
-│   ├── 06_views.sql                       # 37 SQL SECURITY INVOKER read views
-│   ├── 07_triggers.sql                    # 59 normalization, guard, capacity, and audit triggers
-│   ├── 08_business_logic.sql              # Core workflow stored procedures
-│   ├── 08b_extended_workflows.sql         # Extended checkout, group, Q&A, event, and moderation routines
-│   ├── 08c_security_workflows.sql         # Password reset, account status, super-admin bootstrap, failure routines
-│   ├── 09_reference_seed.sql              # Official roles, 31 permissions, categories, settings, flags
-│   ├── 10_scheduled_events.sql            # 3 scheduled maintenance events (disabled by default)
-│   └── 11_runtime_grants_template.sql     # Least-privilege grants template for the Laravel API account
-├── tests/
-│   ├── static_validate.py                 # Automated static validator for DDL, FKs, CHECKs, triggers & routines
-│   └── verify_installation.sql            # Post-import SQL check for object counts and seed data
-└── docs/
-    ├── SYSTEM_FLOW_GUIDE.md               # Step-by-step plain-English guide to every platform workflow
-    ├── DATA_DICTIONARY.md                 # Complete reference of all 71 tables, 37 views & 38 procedures
-    ├── BACKEND_FRONTEND_INTEGRATION.md    # Laravel REST API + React SPA integration contract
-    └── SECURITY_AND_PRODUCTION_RUNBOOK.md # Production baseline, privilege rules & deployment checklist
+    S->>API: POST /api/v1/membership/checkout (plan_id + Idempotency-Key)
+    API->>DB: CALL sp_create_membership_checkout(user, plan, provider, key)
+    DB-->>API: Pending membership_id + payment_transaction_id
+    API->>Pay: Initialize Checkout Session
+    Pay-->>API: provider_reference + checkout_reference
+    API->>DB: CALL sp_record_provider_checkout(...)
+    Pay->>API: POST /api/v1/webhooks/payments/{provider} (Signed Webhook)
+    API->>API: Verify Webhook Signature
+    alt Payment Succeeded
+        API->>DB: CALL sp_process_verified_payment(...)
+        DB->>DB: Validate event idempotency, amount & currency -> Activate Membership
+    else Payment Failed
+        API->>DB: CALL sp_record_verified_payment_failure(...)
+        DB->>DB: Mark payment 'failed' & membership 'cancelled'
+    else Payment Reversed / Refunded
+        API->>DB: CALL sp_reverse_verified_payment(...)
+        DB->>DB: Mark payment 'reversed' & membership 'revoked'
+    end
 ```
 
 ---
 
-## 6. Quick Start & Verification
+### Flow 9: Content Reporting, Moderation, Appeals & Audit Log
+1. **Report (`sp_submit_content_report`):** Students flag content for copyright, spam, unsafe files, or inaccuracies.
+2. **Moderate (`sp_moderate_content`):** Moderators `approve`, `restrict`, `remove`, `restore`, `reject`, `hide`, or `unhide` content.
+3. **Appeal (`sp_open_moderation_appeal` -> `sp_decide_moderation_appeal`):** Content owners can appeal once per report. If `'overturned'`, the database checks that attachments are clean and restores the content to its prior status.
+4. **Immutable Audit Trail (`audit_logs`):** Triggers automatically record sensitive changes across users, roles, content, groups, events, memberships, payments, and moderation. Two triggers (`bu_audit_logs_immutable` and `bd_audit_logs_immutable`) block any `UPDATE` or `DELETE` on `audit_logs`, and `bd_users_soft_delete_only` blocks physical deletion of `users`.
 
-### Step 1: Run the Static Validator (No Database Required)
-Verify that all 71 tables, 37 views, 59 triggers, 38 stored procedures, 3 events, and 12 full-text indexes pass static validation:
+---
 
-```bash
-python tests/static_validate.py
-```
+## 4. Domain Table Reference (All 71 Tables)
 
-### Step 2: Install on MySQL 8.4 LTS
-Using a persistent deployment/DBA account on a clean MySQL 8.4 instance:
+| Domain | Tables |
+| :--- | :--- |
+| **0. Versioning (1)** | `schema_versions` |
+| **1. Identity & RBAC (17)** | `departments`, `users`, `email_domain_policies`, `user_profiles`, `user_preferences`, `auth_tokens`, `user_sessions`, `mfa_factors`, `mfa_recovery_codes`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permission_overrides`, `user_status_history`, `site_settings`, `feature_flags` |
+| **2. Learning & Projects (15)** | `content_items`, `tags`, `content_tags`, `content_attachments`, `resource_categories`, `academic_terms`, `course_units`, `academic_resources`, `academic_resource_versions`, `technologies`, `projects`, `project_technologies`, `project_media`, `project_comments`, `project_ratings` |
+| **3. Community & Groups (18)** | `skills`, `project_ideas`, `idea_required_skills`, `idea_technologies`, `collaboration_requests`, `idea_invitations`, `idea_collaborators`, `question_categories`, `questions`, `answers`, `discussion_comments`, `coding_groups`, `group_required_skills`, `group_technologies`, `group_join_requests`, `group_members`, `discussion_threads`, `discussion_posts` |
+| **4. Events & Payments (10)** | `events`, `event_registrations`, `event_invitations`, `event_change_logs`, `announcements`, `membership_plans`, `memberships`, `payment_transactions`, `payment_provider_events`, `payment_refunds` |
+| **5. Notifications & Audit (10)** | `notifications`, `notification_preferences`, `notification_deliveries`, `content_reports`, `moderation_actions`, `moderation_appeals`, `audit_logs`, `outbox_events`, `api_idempotency_keys`, `security_events` |
+
+---
+
+## 5. Laravel API & React Integration Rules
+
+1. **Read Path (`v_*` Views):** Query the 37 `SQL SECURITY INVOKER` views (`v_public_academic_resources`, `v_public_projects`, `v_open_project_ideas`, `v_published_questions`, `v_discoverable_coding_groups`, `v_upcoming_events`, `v_unread_notifications`, etc.) and return paginated Laravel API Resources. Keep `v_user_auth_lookup` restricted to the login service and never serialize `password_hash`.
+2. **Write Path (`sp_*` Procedures):** Call stored procedures with positional parameter bindings (`CALL sp_name(?, ?, ?)`). Do **not** wrap procedures that manage their own `START TRANSACTION`/`COMMIT` inside an outer `DB::transaction()`.
+3. **Session Context Cleanup:** For direct table writes outside stored procedures, set `@kui_actor_user_id`, `@kui_request_id`, and `@kui_client_ip = INET6_ATON(?)` on the connection, and **always reset them to `NULL` in a `finally` block** so context never leaks across pooled connections.
+4. **Least-Privilege MySQL User:** The Laravel API database user must only have `SELECT, INSERT, UPDATE, DELETE` on `kui_club.*` and `EXECUTE` on the 37 application procedures (excluding `sp_bootstrap_first_super_admin`). Never grant `CREATE`, `ALTER`, `DROP`, `TRIGGER`, `EVENT`, or `GRANT OPTION` to the web application.
+
+---
+
+## 6. SQL Revisions & Fixes Applied
+
+The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) has been audited and revised so it imports cleanly on **MySQL 8.4 LTS** with zero errors:
+
+1. **Fixed Missing Full-Text Index Column (MySQL Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
+2. **Fixed Unescaped Apostrophe Syntax Error (MySQL Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
+3. **Fixed `CHECK` Constraint + `FOREIGN KEY` Referential Action Conflicts (MySQL Error 3823):** In MySQL 8.0.16+ and 8.4, columns referenced in a `CHECK` constraint cannot use `ON DELETE SET NULL` or `ON DELETE CASCADE` in a foreign key. Updated `fk_user_roles_revoked_by`, `fk_resource_versions_attachment`, `fk_discussion_comments_question`, `fk_discussion_comments_answer`, `fk_discussion_threads_group`, and `fk_discussion_threads_project` to `ON DELETE RESTRICT`.
+4. **Fixed `ROW_COUNT()` Reset Bug in `sp_expire_memberships`:** Captured `SET v_expired_count = ROW_COUNT();` immediately after `UPDATE memberships` before resetting `@kui_actor_user_id = NULL`, so the procedure accurately returns the number of expired memberships.
+5. **Fixed Session Variable Leak in `sp_mark_notification_read`:** Captured `ROW_COUNT()` into `v_rows_updated` and reset `SET @kui_actor_user_id = NULL;` before returning.
+6. **Improved Procedure Validation & View Consistency:** Moved the empty-reason check before DML in `sp_grant_manual_membership`, added a null check on `v_student_role_id` in `sp_approve_student_registration`, guarded `RELEASE_LOCK` in `sp_bootstrap_first_super_admin`, removed unused local variables, and standardized `SUM(CASE WHEN ...)` in `v_user_content_summary`.
+
+---
+
+## 7. Quick Installation
+
+Run once on a clean **MySQL 8.4 LTS** server using a persistent deployment account:
 
 ```bash
 mysql -u <deployment_user> -p < KUI_Club_MySQL_Production.sql
 ```
-
-### Step 3: Verify the Installation
-Run the verification script to confirm all object counts and seed records return `PASS`:
-
-```bash
-mysql -u <deployment_user> -p < tests/verify_installation.sql
-```
-
-### Step 4: Configure Least-Privilege API Access
-Edit the placeholders in `sql/11_runtime_grants_template.sql` and run it as your DBA to provision the `kui_api_runtime` account for your Laravel backend.

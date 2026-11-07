@@ -1,8 +1,7 @@
 -- ============================================================================
 -- KUI CLUB PLATFORM — SINGLE-FILE MYSQL 8.4 INSTALLER
--- Generated from modular source files in ./sql/.
 -- Run once on a clean MySQL 8.4 schema using a persistent deployment/definer account.
--- Review docs/README.md and docs/SECURITY_AND_PRODUCTION_RUNBOOK.md first.
+-- Review README.md first for system flows, architecture, and production setup.
 -- ============================================================================
 
 
