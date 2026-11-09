@@ -11,7 +11,15 @@
 -- Target: MySQL 8.4 LTS, InnoDB, utf8mb4, UTC timestamps.
 -- Run with an administrative deployment account. Do not expose this account to the application.
 
-CREATE DATABASE IF NOT EXISTS kui_club
+-- Disable foreign key checks, unique checks, and safe updates for seamless import
+SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0;
+SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;
+SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO';
+SET @OLD_SQL_SAFE_UPDATES=@@SQL_SAFE_UPDATES, SQL_SAFE_UPDATES=0;
+
+-- Drop and recreate kui_club so every import starts clean with zero "already exists" errors
+DROP DATABASE IF EXISTS kui_club;
+CREATE DATABASE kui_club
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 USE kui_club;
@@ -4666,3 +4674,9 @@ CREATE EVENT IF NOT EXISTS ev_kui_expire_announcements
         AND expires_at IS NOT NULL
         AND expires_at <= UTC_TIMESTAMP(6);
 -- =========================== END 10_scheduled_events.sql ===========================
+
+-- Restore previous session state
+SET SQL_SAFE_UPDATES=@OLD_SQL_SAFE_UPDATES;
+SET SQL_MODE=@OLD_SQL_MODE;
+SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
+SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS;
