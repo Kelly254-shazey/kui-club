@@ -55,7 +55,7 @@ class User extends Authenticatable
     }
 
     // user_department relationship
-    public function depertment(): BelongsTo
+    public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class, 'department_id', 'department_id');
     }
