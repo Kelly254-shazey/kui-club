@@ -19,15 +19,18 @@ Route::prefix('v1')->group(function () {
         ->middleware('auth:sanctum');
 
     // Public registration endpoint
-    Route::post('/register', [RegisterController::class, 'store'])
+    Route::prefix('auth')->group(function (){
+        Route::post('/register', [RegisterController::class, 'store'])
         ->middleware('throttle:5,1'); // Limit to 5 requests per minute;
+        
+        Route::post('/verify-email', [VerifyEmailController::class, 'store'])
+        ->middleware('throttle:5,1');
+
+        Route::post('/login', [LoginController::class, 'store'])
+        ->middleware('throttle:5,1');
+
+        Route::post('/logout', [LogoutController::class, 'store'])
+        ->middleware('auth:sanctum');
+    });
     
-    Route::post('/verify-email', [VerifyEmailController::class, 'store'])
-    ->middleware('throttle:5,1');
-
-    Route::post('/login', [LoginController::class, 'store'])
-    ->middleware('throttle:5,1');
-
-    Route::post('/logout', [LogoutController::class, 'store'])
-    ->middleware('auth:sanctum');
 });
