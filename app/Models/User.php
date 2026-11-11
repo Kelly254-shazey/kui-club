@@ -4,16 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne,
-Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
-
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    
-    use HasFactory;
+    use HasApiTokens, HasFactory, Notifiable;
 
     protected $table = 'users';
 
@@ -33,13 +33,13 @@ class User extends Authenticatable
         'last_name',
         'display_name',
         'department_id',
-        ];
+    ];
 
     /*tells Laravel that the user's password hash
      is stored in the password_hash column
     instead of the normal password column name
     */
-    public function getAuthPasswordName():string
+    public function getAuthPasswordName(): string
     {
         return 'password_hash';
     }
@@ -49,31 +49,33 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'created_at' => 'datetime',
-            'updated_at'=> 'datetime',
+            'updated_at' => 'datetime',
             'manual_approval_required' => 'boolean',
         ];
     }
 
-    //user_department relationship
-    function depertment():BelongsTo{
-        return $this->belongsTo(Department::class,'department_id','department_id' );
+    // user_department relationship
+    public function depertment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'department_id', 'department_id');
     }
 
     //
     public function preferences(): HasOne
     {
-    return $this->hasOne(
-        UserPreference::class,
-        'user_id',
-        'user_id'
+        return $this->hasOne(
+            UserPreference::class,
+            'user_id',
+            'user_id'
         );
     }
+
     public function profile(): HasOne
     {
-    return $this->hasOne(
-        UserProfile::class,
-        'user_id',
-        'user_id'
+        return $this->hasOne(
+            UserProfile::class,
+            'user_id',
+            'user_id'
         );
     }
 
@@ -82,7 +84,9 @@ class User extends Authenticatable
         return $this->hasMany(UserRole::class, 'user_id', 'user_id');
     }
 
-    //
+    /*Accesses the database view
+    that checks permissions belonging to this user.
+    */
     public function hasPermission(string $permission): bool
     {
         return DB::table('v_user_effective_permissions')
