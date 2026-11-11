@@ -1,15 +1,15 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Api\StatusController;
-use App\Http\Controllers\Api\V1\Auth\RegisterController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\PreferenceController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
+use App\Http\Controllers\Api\V1\Auth\RegisterController;
+use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -50,6 +50,5 @@ Route::prefix('v1')->group(function () {
         Route::patch('/preferences', [PreferenceController::class, 'update'])
         ->middleware('auth:sanctum');
     });
-    
-    
+        
 });
