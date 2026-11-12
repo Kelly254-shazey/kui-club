@@ -186,7 +186,6 @@ class RegisterController extends Controller
             'success' => true,
             'message' => 'Registration successful. Please check your email for verification instructions.',
             'data' => [
-                'verification_token' => $emailVerificationToken, // Return the original token for testing purposes
                 'user_id' => $registration->user_id,
                 'account_status' => $registration->account_status,
                 'manual_approval_required' => (bool) $registration->manual_approval_required,

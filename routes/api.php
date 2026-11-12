@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
+use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -35,6 +37,12 @@ Route::prefix('v1')->group(function () {
             ->middleware('auth:sanctum');
         Route::patch('/password', [ChangePasswordController::class, 'update'])
             ->middleware('auth:sanctum');
+
+        Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])
+            ->middleware('throttle:5,1');
+
+        Route::post('/reset-password', [ResetPasswordController::class, 'store'])
+            ->middleware('throttle:5,1');
     });
 
     
@@ -49,6 +57,7 @@ Route::prefix('v1')->group(function () {
         ->middleware('auth:sanctum');
         Route::patch('/preferences', [PreferenceController::class, 'update'])
         ->middleware('auth:sanctum');
+       
     });
         
 });
