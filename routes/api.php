@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
+use App\Http\Controllers\Api\V1\RbacController;
+
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -59,5 +61,21 @@ Route::prefix('v1')->group(function () {
         ->middleware('auth:sanctum');
        
     });
+
+    Route::prefix('rbac')->group(function () {
+        Route::get('/roles', [RbacController::class, 'roles'])
+            ->middleware('auth:sanctum');
+        Route::get('/my-access', [RbacController::class, 'myAccess'])
+            ->middleware('auth:sanctum');
+        Route::post('/assign-role', [RbacController::class, 'assignRole'])
+            ->middleware('permission:rbac.assign')
+            ->middleware('auth:sanctum');
+        Route::post('/revoke-role', [RbacController::class, 'revokeRole'])
+            ->middleware('permission:rbac.assign')
+            ->middleware('auth:sanctum');
+        
+    });
         
 });
+
+
