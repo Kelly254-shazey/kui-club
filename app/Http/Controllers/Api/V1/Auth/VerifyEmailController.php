@@ -2,31 +2,21 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use App\Http\Requests\VerifyEmailResquest;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class VerifyEmailController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(VerifyEmailResquest $request): JsonResponse
     {
         // Validate the verification token.
-        $validated = $request->validate([
-            'token' => [
-                'required',
-                'string',
-                'size:64',
-                'regex:/\A[a-fA-F0-9]{64}\z/',
-            ],
-        ]);
+        $validated = $request->validated();
 
         // Hash the plain token before sending it to MySQL.
         $tokenHash = hash('sha256', $validated['token']);
@@ -87,4 +77,3 @@ class VerifyEmailController extends Controller
         }
     }
 }
-

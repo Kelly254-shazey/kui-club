@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
-
 use App\Http\Controllers\Controller;
+use App\Http\Requests\LoginRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,19 +12,17 @@ use Illuminate\Support\Facades\Hash;
 
 class LoginController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(LoginRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'email' => ['required', 'email', 'max:254'],
-            'password' => ['required', 'string'],
-        ]);
+        $validated = $request->validated();
 
         $email = strtolower(trim($validated['email']));
 
         $user = User::where('email', $email)->first();
+        $isValidPassword = Hash::check($validated['password'], $user->password_hash);
 
         // Reject invalid credentials.
-        if (!$user || !Hash::check($validated['password'], $user->password_hash)) {
+        if (! $user || ! $isValidPassword) {
             $this->recordSecurityEvent(
                 $request,
                 $user?->user_id,

@@ -3,14 +3,12 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
+use App\Http\Requests\PreferenceRequest;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Validation\Rule;
-
+use Illuminate\Http\Request;
 
 class PreferenceController extends Controller
 {
-    
     // Retrieve the authenticated student's preferences.
     public function show(Request $request): JsonResponse
     {
@@ -22,39 +20,10 @@ class PreferenceController extends Controller
         ]);
     }
 
-    //Update the authenticated student's preferences.
-    public function update(Request $request): JsonResponse
+    // Update the authenticated student's preferences.
+    public function update(PreferenceRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'locale' => [
-                'sometimes',
-                'string',
-                'max:16',
-            ],
-
-            'timezone_name' => [
-                'sometimes',
-                'string',
-                'timezone',
-                'max:64',
-            ],
-
-            'email_notifications_enabled' => [
-                'sometimes',
-                'boolean',
-            ],
-
-            'in_app_notifications_enabled' => [
-                'sometimes',
-                'boolean',
-            ],
-
-            'digest_frequency' => [
-                'sometimes',
-                'string',
-                Rule::in(['immediate', 'daily', 'weekly', 'none']),
-            ],
-        ]);
+        $validated = $request->validated();
 
         if (empty($validated)) {
             return response()->json([

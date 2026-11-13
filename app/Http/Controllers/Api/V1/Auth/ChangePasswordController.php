@@ -3,31 +3,39 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ChangePasswordRequest;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 
 class ChangePasswordController extends Controller
 {
-    public function update(Request $request): JsonResponse
+    public function update(ChangePasswordRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'current_password' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ]);
+        $validated = $request->validated();
 
         $user = $request->user();
 
         // Verify the current password.
-        if (!Hash::check(
-            $validated['current_password'],
-            $user->password_hash
-        )) {
+        $isValidCurrentPassword = Hash::check($validated['current_password'], $user->password_hash);
+        $isSamePassword = $validated['current_password'] === $validated['password'];
+
+        if ($isSamePassword) {
+            return response()->json([
+                'message' => 'The new password cannot be the same as the current password.',
+                'errors' => [
+                    'password' => [
+                        'The new password cannot be the same as the current password.',
+                    ],
+                ],
+            ], 422);
+        }
+
+        if (! $isValidCurrentPassword) {
             return response()->json([
                 'message' => 'The current password is incorrect.',
                 'errors' => [
                     'current_password' => [
-                        'The current password is incorrect.'
+                        'The current password is incorrect.',
                     ],
                 ],
             ], 422);
