@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Models\Role;
+use App\Http\Requests\AssignRoleRequest;
+use App\Http\Requests\RevokeRoleRequest;
 use App\Models\Permission;
+use App\Models\Role;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Database\QueryException;
 
 class RbacController extends Controller
 {
@@ -79,13 +81,9 @@ class RbacController extends Controller
         ]);
     }
 
-    public function assignRole(Request $request): JsonResponse
+    public function assignRole(AssignRoleRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,user_id'],
-            'role_key' => ['required', 'string', 'exists:roles,role_key'],
-            'expires_at' => ['nullable', 'date', 'after:now'],
-        ]);
+        $validated = $request->validated();
 
         $assignedBy = $request->user()->user_id;
 
@@ -111,20 +109,9 @@ class RbacController extends Controller
         }
     }
 
-    public function revokeRole(Request $request): JsonResponse
+    public function revokeRole(RevokeRoleRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'user_role_id' => [
-                'required',
-                'integer',
-                'exists:user_roles,user_role_id',
-            ],
-            'reason' => [
-                'required',
-                'string',
-                'max:500',
-            ],
-        ]);
+        $validated = $request->validated();
 
         $revokedBy = $request->user()->user_id;
 
@@ -149,6 +136,3 @@ class RbacController extends Controller
         }
     }
 }
-
-
-

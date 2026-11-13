@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ForgotPasswordRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -13,11 +13,9 @@ use Throwable;
 
 class ForgotPasswordController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(ForgotPasswordRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'email' => ['required', 'email', 'max:254'],
-        ]);
+        $validated = $request->validated();
 
         $email = strtolower(trim($validated['email']));
 
@@ -31,7 +29,7 @@ class ForgotPasswordController extends Controller
             ->first();
 
         // Do not reveal whether an account exists.
-        if (!$user) {
+        if (! $user) {
             return response()->json($genericResponse, 200);
         }
 
@@ -61,18 +59,18 @@ class ForgotPasswordController extends Controller
         try {
             Mail::raw(
                 "Hello {$user->first_name},\n\n"
-                . "We received a request to reset your KUI Club password.\n\n"
-                . "Your password reset token is:\n\n"
-                . "{$token}\n\n"
-                . "This token expires in 60 minutes and can only be used once.\n\n"
-                . "If you did not request this reset, you can ignore this email.",
+                ."We received a request to reset your KUI Club password.\n\n"
+                ."Your password reset token is:\n\n"
+                ."{$token}\n\n"
+                ."This token expires in 60 minutes and can only be used once.\n\n"
+                .'If you did not request this reset, you can ignore this email.',
                 function ($message) use ($user) {
                     $message->to($user->email)
                         ->subject('KUI Club Password Reset');
                 }
             );
         } catch (Throwable $exception) {
-            
+
             // Prevent use of a token that was not successfully emailed.
             DB::table('auth_tokens')
                 ->where('token_hash', $tokenHash)

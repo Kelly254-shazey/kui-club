@@ -3,32 +3,19 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ResetPasswordRequest;
 use App\Models\User;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 
 class ResetPasswordController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(ResetPasswordRequest $request): JsonResponse
     {
-        $validated = $request->validate([
-            'token' => [
-                'required',
-                'string',
-                'size:64',
-                'regex:/\A[a-fA-F0-9]{64}\z/',
-            ],
-            'password' => [
-                'required',
-                'string',
-                'min:8',
-                'confirmed',
-            ],
-        ]);
+        $validated = $request->validated();
 
         $tokenHash = hash('sha256', $validated['token']);
         $passwordHash = Hash::make($validated['password']);
