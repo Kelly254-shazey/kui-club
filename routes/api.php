@@ -1,81 +1,66 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Api\StatusController;
+use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
+use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
-use App\Http\Controllers\Api\V1\ProfileController;
-use App\Http\Controllers\Api\V1\PreferenceController;
-use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Http\Request;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
-use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
-use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
+use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\PreferenceController;
+use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\RbacController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
-
-Route::prefix('v1')->group(function () {
-
-    Route::get('/status', [StatusController::class, 'index']);
-        
-
-    // Public registration endpoint
-    Route::prefix('auth')->group(function (){
-         Route::post('/register', [RegisterController::class, 'store'])
-            ->middleware('throttle:5,1'); // Limit to 5 requests per minute;
-    
-        Route::post('/verify-email', [VerifyEmailController::class, 'store'])
-            ->middleware('throttle:5,1');
-
-        Route::post('/login', [LoginController::class, 'store'])
-            ->middleware('throttle:5,1');
-
-        Route::post('/logout', [LogoutController::class, 'store'])
-            ->middleware('auth:sanctum');
-        Route::patch('/password', [ChangePasswordController::class, 'update'])
-            ->middleware('auth:sanctum');
-
-        Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])
-            ->middleware('throttle:5,1');
-
-        Route::post('/reset-password', [ResetPasswordController::class, 'store'])
-            ->middleware('throttle:5,1');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', function (Request $request) {
+        return $request->user();
     });
-
-    
-    Route::prefix('users')->group(function (){
-        Route::get('/', [ProfileController::class, 'index'])
-            ->middleware('auth:sanctum');
-        Route::patch('/profile', [ProfileController::class, 'update'])
-            ->middleware('auth:sanctum');
-        Route::get('/profile', [ProfileController::class, 'show'])
-            ->middleware('auth:sanctum');
-        Route::get('/preferences', [PreferenceController::class, 'show'])
-        ->middleware('auth:sanctum');
-        Route::patch('/preferences', [PreferenceController::class, 'update'])
-        ->middleware('auth:sanctum');
-       
-    });
-
-    Route::prefix('rbac')->group(function () {
-        Route::get('/roles', [RbacController::class, 'roles'])
-            ->middleware('auth:sanctum');
-        Route::get('/my-access', [RbacController::class, 'myAccess'])
-            ->middleware('auth:sanctum');
-        Route::post('/assign-role', [RbacController::class, 'assignRole'])
-            ->middleware('permission:rbac.assign')
-            ->middleware('auth:sanctum');
-        Route::post('/revoke-role', [RbacController::class, 'revokeRole'])
-            ->middleware('permission:rbac.assign')
-            ->middleware('auth:sanctum');
-        
-    });
-        
 });
 
+Route::prefix('v1')->group(function () {
+    Route::get('/status', [StatusController::class, 'index']);
 
+    Route::prefix('auth')->group(function () {
+        Route::middleware('throttle:5,1')->group(function () {
+            Route::post('/register', [RegisterController::class, 'store']);
+            Route::post('/verify-email', [VerifyEmailController::class, 'store']);
+            Route::post('/login', [LoginController::class, 'store']);
+            Route::post('/forgot-password', [ForgotPasswordController::class, 'store']);
+            Route::post('/reset-password', [ResetPasswordController::class, 'store']);
+        });
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/logout', [LogoutController::class, 'store']);
+            Route::patch('/password', [ChangePasswordController::class, 'update']);
+        });
+    });
+
+    Route::prefix('users')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProfileController::class, 'index']);
+        Route::patch('/profile', [ProfileController::class, 'update']);
+        Route::get('/profile', [ProfileController::class, 'show']);
+        Route::get('/preferences', [PreferenceController::class, 'show']);
+        Route::patch('/preferences', [PreferenceController::class, 'update']);
+    });
+
+    Route::prefix('rbac')->middleware('auth:sanctum')->group(function () {
+        Route::get('/roles', [RbacController::class, 'roles']);
+        Route::get('/my-access', [RbacController::class, 'myAccess']);
+
+        Route::middleware('permission:rbac.assign')->group(function () {
+            Route::post('/assign-role', [RbacController::class, 'assignRole']);
+            Route::post('/revoke-role', [RbacController::class, 'revokeRole']);
+            
+        });
+
+        Route::middleware('permission:rbac.assign_privileged')->group(function () {
+            Route::post('/overrides', [RbacController::class, 'createOverride']);
+            Route::get('/{userId}/overrides', [RbacController::class,
+                'userOverrides']);
+            Route::patch('/overrides/{overrideId}/revoke',[RbacController::class, 'revokeOverride']);
+        });    
+    });
+});
