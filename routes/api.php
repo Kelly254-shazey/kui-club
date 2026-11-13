@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\PreferenceController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\RbacController;
+use App\Http\Controllers\Api\V1\ResourceCategoryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -63,4 +64,9 @@ Route::prefix('v1')->group(function () {
             Route::patch('/overrides/{overrideId}/revoke',[RbacController::class, 'revokeOverride']);
         });    
     });
+
+    Route::prefix('resources')->group(function () {
+        Route::get('/categories',[ResourceCategoryController::class, 'index']);
+    });
+
 });
