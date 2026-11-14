@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ResourceCategory extends Model
 {
@@ -19,6 +20,15 @@ class ResourceCategory extends Model
         'is_active',
         'sort_order',
     ];
+
+    public function resources(): HasMany
+    {
+        return $this->hasMany(
+            AcademicResource::class,
+            'category_id',
+            'category_id'
+        );
+    }
 
     protected function casts(): array
     {
