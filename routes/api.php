@@ -77,6 +77,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/',[AcademicResourceController::class, 'store'])
                 ->middleware(['permission:resources.upload','permission:content.publish_own',]);
             Route::patch('/{contentId}',[AcademicResourceController::class, 'update']);
+            Route::delete('/{contentId}',[AcademicResourceController::class, 'destroy']);
+            Route::get('/{contentId}/download/{attachmentId}',[AcademicResourceController::class, 'download']);
         });
     });
 });

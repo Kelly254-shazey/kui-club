@@ -13,7 +13,13 @@ use App\Http\Requests\AcademicResources\UpdateAcademicResourceRequest;
 
 class AcademicResourceController extends Controller
 {
-     
+    private AcademicResourceService $service;
+
+    public function __construct()
+    {
+        $this->service = new AcademicResourceService;
+    }
+
     public function index(AcademicResourcesRequest $request): JsonResponse {
         $filters = $request->validated();
 
@@ -179,8 +185,8 @@ class AcademicResourceController extends Controller
 
     public function update(UpdateAcademicResourceRequest $request,int $contentId) 
     {
-        $service = new AcademicResourceService;
-        $resource = $service->update(
+        
+        $resource = $this->service->update(
             $contentId,
             $request->validated(),
             $request->user(),
@@ -191,5 +197,38 @@ class AcademicResourceController extends Controller
             'message' => 'Academic resource updated successfully.',
             'data' => $resource,
         ]);
+    }
+
+    public function destroy(int $contentId)
+    {
+        $result = $this->service->delete(
+            $contentId,
+            request()->user(),
+            request()->ip()
+        );
+
+        return response()->json([
+            'message' => 'Academic resource deleted successfully.',
+            'data' => $result,
+        ]);
+    }
+
+    public function download(int $contentId, int $attachmentId)
+    {
+        $result = $this->service->download(
+            $contentId,
+            $attachmentId
+        );
+
+        $attachment = $result['attachment'];
+        $disk = $result['disk'];
+
+        return $disk->download(
+            $attachment->storage_key,
+            $attachment->original_filename,
+            [
+                'Content-Type' => $attachment->mime_type,
+            ]
+        );
     }
 }

@@ -326,4 +326,90 @@ class AcademicResourceService
         }
     }
 
+    public function delete(int $contentId,User $user,?string $clientIp = null): array 
+    {
+
+        $requestId = (string) Str::uuid();
+
+        DB::statement(
+            'SET @kui_actor_user_id = ?, @kui_request_id = ?, @kui_client_ip = ?',
+            [$user->user_id, $requestId, $clientIp]
+        );
+
+        try {
+            return DB::transaction(function () use ($contentId, $user) {
+
+                // Find the content item.
+                $contentItem = ContentItem::where(
+                    'content_id',
+                    $contentId
+                )
+                    ->where('content_type', 'academic_resource')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                // Check whether the user owns this resource.
+                $isOwner = (int) $contentItem->owner_id === (int) $user->user_id;
+
+                // Check permissions.
+                $canEditOwn = $isOwner &&
+                    $user->hasPermission('content.publish_own');
+
+                $canManageAny = $user->hasPermission('content.publish_any');
+
+                if (!$canEditOwn && !$canManageAny) {
+                    abort(403, 'You are not authorized to delete this resource.');
+                }
+
+                // Soft-delete the content item.
+                $contentItem->delete();
+
+                return [
+                    'content_id' => $contentId,
+                    'deleted' => true,
+                    'deleted_at' => $contentItem->deleted_at,
+                ];
+            });
+
+        } finally {
+            DB::statement(
+                'SET @kui_actor_user_id = NULL,
+                    @kui_request_id = NULL,
+                    @kui_client_ip = NULL'
+            );
+        }
+    }
+
+    public function download(int $contentId, int $attachmentId): array {
+
+        // Find the resource.
+        $resource = AcademicResource::where('content_id', $contentId)
+            ->whereHas('contentItem', function ($query) {
+                $query->where('lifecycle_status', 'published')
+                    ->where('visibility', 'public');
+            })
+            ->firstOrFail();
+
+        // Find an eligible attachment belonging to this resource.
+        $attachment = ContentAttachment::where('attachment_id', $attachmentId)
+            ->where('content_id', $contentId)
+            ->where('scan_status', 'clean')
+            ->where('storage_status', 'available')
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        // Access the private storage disk.
+        $disk = Storage::disk('resource_files');
+
+        // Confirm the actual file exists.
+        if (!$disk->exists($attachment->storage_key)) {
+            abort(404, 'Resource file not found.');
+        }
+
+        return [
+            'disk' => $disk,
+            'attachment' => $attachment,
+        ];
+    }
+
 }
