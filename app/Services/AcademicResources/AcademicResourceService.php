@@ -7,8 +7,10 @@ use App\Models\AcademicResourceVersion;
 use App\Models\ContentAttachment;
 use App\Models\ContentItem;
 use App\Models\User;
+use App\Services\CloudinaryStorageService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -16,6 +18,10 @@ use Throwable;
 
 class AcademicResourceService
 {
+    public function __construct(
+        private CloudinaryStorageService $cloudinaryStorage
+    ) {}
+
     public function create(
         array $data,
         User $user,
@@ -32,91 +38,23 @@ class AcademicResourceService
 
         $requestId = (string) Str::uuid();
 
-        $storageKey = null;
+        $attachmentData = null;
 
-        $disk = Storage::disk('resource_files');
-
-        // Set database audit context.
-        DB::statement(
-            'SET @kui_actor_user_id = ?,
-                 @kui_request_id = ?,
-                 @kui_client_ip = ?',
-            [
-                $user->user_id,
-                $requestId,
-                $clientIp,
-            ]
-        );
+        $this->setAuditContext($user, $requestId, $clientIp);
 
         try {
 
             /*
-             * STEP 1: Store the uploaded file privately.
+             * Upload outside the database transaction so a failed insert can
+             * be rolled back and the external asset cleaned up afterward.
              */
-
-            $attachmentData = null;
 
             if ($file instanceof UploadedFile) {
-
-                $extension = strtolower(
-                    $file->guessExtension() ?? ''
-                );
-
-                if (!$extension) {
-                    throw new RuntimeException(
-                        'Unable to determine the uploaded file type.'
-                    );
-                }
-
-                $storageKey = 'academic-resources/'
-                    . Str::uuid()
-                    . '.'
-                    . $extension;
-
-                $stored = $disk->putFileAs(
-                    'academic-resources',
-                    $file,
-                    basename($storageKey)
-                );
-
-                if (!$stored) {
-                    throw new RuntimeException(
-                        'Failed to store the uploaded file.'
-                    );
-                }
-
-                $attachmentData = [
-                    'storage_provider' => 'local',
-                    'storage_key' => $storageKey,
-                    'original_filename' => mb_substr(
-                        basename($file->getClientOriginalName()),
-                        0,
-                        255
-                    ),
-                    'mime_type' => $file->getMimeType(),
-                    'file_extension' => $extension,
-                    'byte_size' => $file->getSize(),
-                    'checksum_sha256' => hash_file(
-                        'sha256',
-                        $file->getRealPath()
-                    ),
-                    'media_role' => $extension === 'mp4'
-                        ? 'video'
-                        : 'document',
-                    'scan_status' => 'clean',
-                    'storage_status' => 'available',
-                    'is_primary' => true,
-                    'sort_order' => 0,
-                ];
+                $attachmentData = $this->uploadAttachmentData($file);
             }
 
-            /*
-             * STEP 2: Create database records.
-             */
-
             try {
-
-                $resource = DB::transaction(function () use (
+                $resource = DB::connection()->transaction(function () use (
                     $data,
                     $user,
                     $changeSummary,
@@ -168,7 +106,7 @@ class AcademicResourceService
                     // Create the initial resource version.
                     if (
                         $attachmentId !== null ||
-                        !empty($data['external_url'])
+                        ! empty($data['external_url'])
                     ) {
 
                         AcademicResourceVersion::create([
@@ -185,10 +123,21 @@ class AcademicResourceService
                 });
 
             } catch (Throwable $exception) {
-
-                // Database creation failed: remove the stored file.
-                if ($storageKey !== null) {
-                    $disk->delete($storageKey);
+                if ($attachmentData !== null) {
+                    try {
+                        $this->cloudinaryStorage->delete(
+                            $attachmentData['storage_key'],
+                            $attachmentData['file_extension']
+                        );
+                    } catch (Throwable $cleanupException) {
+                        Log::error(
+                            'Cloudinary cleanup failed after academic resource database rollback.',
+                            [
+                                'storage_key' => $attachmentData['storage_key'],
+                                'exception_class' => $cleanupException::class,
+                            ]
+                        );
+                    }
                 }
 
                 throw $exception;
@@ -201,17 +150,14 @@ class AcademicResourceService
              * because the stored procedure manages its own transaction.
              */
 
-            $result = DB::select(
-                'CALL sp_request_content_publication(?, ?)',
-                [
-                    $resource->content_id,
-                    $user->user_id,
-                ]
+            $result = $this->requestPublication(
+                $resource->content_id,
+                $user->user_id
             );
 
             if (
                 empty($result) ||
-                !isset($result[0]->publication_status)
+                ! isset($result[0]->publication_status)
             ) {
                 throw new RuntimeException(
                     'The publication procedure returned no status.'
@@ -236,12 +182,7 @@ class AcademicResourceService
 
         } finally {
 
-            // Clear audit context from the database connection.
-            DB::statement(
-                'SET @kui_actor_user_id = NULL,
-                     @kui_request_id = NULL,
-                     @kui_client_ip = NULL'
-            );
+            $this->clearAuditContext();
         }
     }
 
@@ -256,19 +197,17 @@ class AcademicResourceService
 
         $contentItem = $resource->contentItem;
 
-        if (!$contentItem || $contentItem->content_type !== 'academic_resource') {
+        if (! $contentItem || $contentItem->content_type !== 'academic_resource') {
             abort(404, 'Academic resource not found.');
         }
 
-        // Check whether the user can edit this resource.
-        $isOwner = (int) $contentItem->owner_id === (int) $user->user_id;
+        $this->authorizeResourceUpdate($contentItem, $user);
 
-        $canEditOwn = $isOwner && $user->hasPermission('content.publish_own');
-        $canEditAny = $user->hasPermission('content.publish_any');
+        $file = $data['file'] ?? null;
+        unset($data['file']);
 
-        if (!$canEditOwn && !$canEditAny) {
-            abort(403, 'You are not authorized to edit this resource.');
-        }
+        $changeSummary = $data['change_summary'] ?? null;
+        unset($data['change_summary']);
 
         // Only allow these resource fields to be updated.
         $allowedFields = [
@@ -289,19 +228,42 @@ class AcademicResourceService
             array_flip($allowedFields)
         );
 
+        $attachmentData = $file instanceof UploadedFile
+            ? $this->uploadAttachmentData($file)
+            : null;
+
+        if ($attachmentData !== null) {
+            $updates['external_url'] = $data['external_url'] ?? null;
+        }
+
         $requestId = (string) Str::uuid();
 
-        DB::statement(
-            'SET @kui_actor_user_id = ?, @kui_request_id = ?, @kui_client_ip = ?',
-            [$user->user_id, $requestId, $clientIp]
-        );
-
         try {
-            DB::transaction(function () use (
-                $resource,
-                $contentItem,
-                $updates
+            $this->setAuditContext($user, $requestId, $clientIp);
+
+            $resource = DB::connection()->transaction(function () use (
+                $contentId,
+                $user,
+                $updates,
+                $attachmentData,
+                $changeSummary
             ) {
+                $resource = AcademicResource::query()
+                    ->where('content_id', $contentId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $contentItem = ContentItem::query()
+                    ->where('content_id', $contentId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($contentItem->content_type !== 'academic_resource') {
+                    abort(404, 'Academic resource not found.');
+                }
+
+                $this->authorizeResourceUpdate($contentItem, $user);
+
                 $resource->fill($updates);
                 $resource->save();
 
@@ -311,33 +273,84 @@ class AcademicResourceService
                         'title_search' => $updates['title'],
                     ]);
                 }
-            });
 
-            return $resource->fresh([
-                'category',
-                'courseUnit',
-                'academicTerm',
-                'versions',
-            ]);
+                if ($attachmentData !== null) {
+                    ContentAttachment::query()
+                        ->where('content_id', $contentId)
+                        ->whereNull('deleted_at')
+                        ->where('is_primary', true)
+                        ->lockForUpdate()
+                        ->update(['is_primary' => false]);
+
+                    $attachment = ContentAttachment::create(array_merge(
+                        [
+                            'content_id' => $contentId,
+                            'uploaded_by' => $user->user_id,
+                        ],
+                        $attachmentData,
+                        [
+                            'sort_order' => (int) ContentAttachment::query()
+                                ->where('content_id', $contentId)
+                                ->max('sort_order') + 1,
+                        ]
+                    ));
+
+                    $versionNo = (int) AcademicResourceVersion::query()
+                        ->where('content_id', $contentId)
+                        ->max('version_no') + 1;
+
+                    AcademicResourceVersion::create([
+                        'content_id' => $contentId,
+                        'version_no' => $versionNo,
+                        'attachment_id' => $attachment->attachment_id,
+                        'external_url' => $resource->external_url,
+                        'change_summary' => $changeSummary,
+                        'uploaded_by' => $user->user_id,
+                    ]);
+                }
+
+                return $resource;
+            });
+        } catch (Throwable $exception) {
+            if ($attachmentData !== null) {
+                try {
+                    $this->cloudinaryStorage->delete(
+                        $attachmentData['storage_key'],
+                        $attachmentData['file_extension']
+                    );
+                } catch (Throwable $cleanupException) {
+                    Log::error(
+                        'Cloudinary cleanup failed after academic resource update rollback.',
+                        [
+                            'storage_key' => $attachmentData['storage_key'],
+                            'exception_class' => $cleanupException::class,
+                        ]
+                    );
+                }
+            }
+
+            throw $exception;
         } finally {
-            DB::statement(
-                'SET @kui_actor_user_id = NULL, @kui_request_id = NULL, @kui_client_ip = NULL'
-            );
+            $this->clearAuditContext();
         }
+
+        return $resource->fresh([
+            'category',
+            'courseUnit',
+            'academicTerm',
+            'versions',
+        ]);
     }
 
-    public function delete(int $contentId,User $user,?string $clientIp = null): array 
+    public function delete(int $contentId, User $user, ?string $clientIp = null): array
     {
 
         $requestId = (string) Str::uuid();
 
-        DB::statement(
-            'SET @kui_actor_user_id = ?, @kui_request_id = ?, @kui_client_ip = ?',
-            [$user->user_id, $requestId, $clientIp]
-        );
+        $this->setAuditContext($user, $requestId, $clientIp);
 
         try {
-            return DB::transaction(function () use ($contentId, $user) {
+            $deletion = DB::connection()->transaction(function () use ($contentId, $user) {
 
                 // Find the content item.
                 $contentItem = ContentItem::where(
@@ -357,31 +370,83 @@ class AcademicResourceService
 
                 $canManageAny = $user->hasPermission('content.publish_any');
 
-                if (!$canEditOwn && !$canManageAny) {
+                if (! $canEditOwn && ! $canManageAny) {
                     abort(403, 'You are not authorized to delete this resource.');
                 }
+
+                $attachments = ContentAttachment::query()
+                    ->where('content_id', $contentId)
+                    ->whereNull('deleted_at')
+                    ->get([
+                        'attachment_id',
+                        'storage_provider',
+                        'storage_key',
+                        'file_extension',
+                    ]);
 
                 // Soft-delete the content item.
                 $contentItem->delete();
 
                 return [
-                    'content_id' => $contentId,
-                    'deleted' => true,
-                    'deleted_at' => $contentItem->deleted_at,
+                    'result' => [
+                        'content_id' => $contentId,
+                        'deleted' => true,
+                        'deleted_at' => $contentItem->deleted_at,
+                    ],
+                    'attachments' => $attachments,
                 ];
             });
 
+            $cleanupPending = false;
+
+            foreach ($deletion['attachments'] as $attachment) {
+                if ($attachment->storage_provider !== 'cloudinary') {
+                    continue;
+                }
+
+                if (
+                    ! is_string($attachment->storage_key) ||
+                    trim($attachment->storage_key) === '' ||
+                    ! is_string($attachment->file_extension) ||
+                    trim($attachment->file_extension) === ''
+                ) {
+                    $cleanupPending = true;
+
+                    Log::warning(
+                        'Cloudinary cleanup skipped because attachment metadata is incomplete.',
+                        ['attachment_id' => $attachment->attachment_id]
+                    );
+
+                    continue;
+                }
+
+                try {
+                    $this->cloudinaryStorage->delete(
+                        $attachment->storage_key,
+                        $attachment->file_extension
+                    );
+                } catch (Throwable $exception) {
+                    $cleanupPending = true;
+
+                    Log::error('Cloudinary academic resource deletion failed.', [
+                        'attachment_id' => $attachment->attachment_id,
+                        'exception_class' => $exception::class,
+                    ]);
+                }
+            }
+
+            return [
+                ...$deletion['result'],
+                'storage_cleanup_pending' => $cleanupPending,
+            ];
+
         } finally {
-            DB::statement(
-                'SET @kui_actor_user_id = NULL,
-                    @kui_request_id = NULL,
-                    @kui_client_ip = NULL'
-            );
+            $this->clearAuditContext();
         }
     }
 
-    public function download(int $contentId, int $attachmentId): array {
-
+    public function download(int $contentId, int $attachmentId): array
+    {
         // Find the resource.
         $resource = AcademicResource::where('content_id', $contentId)
             ->whereHas('contentItem', function ($query) {
@@ -398,11 +463,62 @@ class AcademicResourceService
             ->whereNull('deleted_at')
             ->firstOrFail();
 
-        // Access the private storage disk.
+        if ($attachment->storage_provider === 'cloudinary') {
+            if (
+                ! is_string($attachment->storage_key) ||
+                trim($attachment->storage_key) === '' ||
+                ! is_string($attachment->file_extension) ||
+                trim($attachment->file_extension) === ''
+            ) {
+                abort(404, 'Resource file not found.');
+            }
+
+            try {
+                $downloadUrl = $this->cloudinaryStorage->generateDownloadUrl(
+                    $attachment->storage_key,
+                    $attachment->file_extension,
+                    10
+                );
+            } catch (Throwable $exception) {
+                Log::error('Cloudinary academic resource download URL generation failed.', [
+                    'attachment_id' => $attachment->attachment_id,
+                    'exception_class' => $exception::class,
+                ]);
+
+                throw new RuntimeException(
+                    'Unable to generate the academic resource download link.'
+                );
+            }
+
+            if (filter_var($downloadUrl, FILTER_VALIDATE_URL) === false) {
+                Log::error('Cloudinary returned an invalid academic resource download URL.', [
+                    'attachment_id' => $attachment->attachment_id,
+                ]);
+
+                throw new RuntimeException(
+                    'Unable to generate the academic resource download link.'
+                );
+            }
+
+            return [
+                'download_url' => $downloadUrl,
+                'attachment' => $attachment,
+            ];
+        }
+
+        if ($attachment->storage_provider !== 'local') {
+            abort(404, 'Resource file not found.');
+        }
+
+        if (! is_string($attachment->storage_key) || trim($attachment->storage_key) === '') {
+            abort(404, 'Resource file not found.');
+        }
+
+        // Keep legacy local attachments downloadable during migration.
         $disk = Storage::disk('resource_files');
 
         // Confirm the actual file exists.
-        if (!$disk->exists($attachment->storage_key)) {
+        if (! $disk->exists($attachment->storage_key)) {
             abort(404, 'Resource file not found.');
         }
 
@@ -412,4 +528,124 @@ class AcademicResourceService
         ];
     }
 
+    private function setAuditContext(
+        User $user,
+        string $requestId,
+        ?string $clientIp
+    ): void {
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
+        DB::connection()->statement(
+            'SET @kui_actor_user_id = ?, @kui_request_id = ?, @kui_client_ip = ?',
+            [$user->user_id, $requestId, $clientIp]
+        );
+    }
+
+    private function uploadAttachmentData(UploadedFile $file): array
+    {
+        try {
+            $uploadedFile = $this->cloudinaryStorage->upload($file);
+        } catch (Throwable $exception) {
+            Log::error('Cloudinary academic resource upload failed.', [
+                'exception_class' => $exception::class,
+            ]);
+
+            throw new RuntimeException(
+                'Unable to upload the academic resource file.'
+            );
+        }
+
+        $storageKey = $uploadedFile['storage_key'] ?? null;
+        $extension = strtolower(
+            (string) (
+                $uploadedFile['file_extension'] ??
+                pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION)
+            )
+        );
+
+        if (
+            ($uploadedFile['storage_provider'] ?? null) !== 'cloudinary' ||
+            ! is_string($storageKey) ||
+            trim($storageKey) === '' ||
+            $extension === ''
+        ) {
+            if (
+                is_string($storageKey) &&
+                trim($storageKey) !== '' &&
+                $extension !== ''
+            ) {
+                try {
+                    $this->cloudinaryStorage->delete($storageKey, $extension);
+                } catch (Throwable $cleanupException) {
+                    Log::error(
+                        'Cloudinary cleanup failed after an incomplete upload response.',
+                        [
+                            'storage_key' => $storageKey,
+                            'exception_class' => $cleanupException::class,
+                        ]
+                    );
+                }
+            }
+
+            throw new RuntimeException(
+                'Cloudinary returned incomplete upload information.'
+            );
+        }
+
+        return [
+            'storage_provider' => 'cloudinary',
+            'storage_key' => $storageKey,
+            'original_filename' => $uploadedFile['original_filename']
+                ?? basename($file->getClientOriginalName()),
+            'mime_type' => $uploadedFile['mime_type']
+                ?? $file->getMimeType(),
+            'file_extension' => $extension,
+            'byte_size' => $uploadedFile['byte_size']
+                ?? $file->getSize(),
+            'checksum_sha256' => $uploadedFile['checksum_sha256']
+                ?? hash_file('sha256', $file->getRealPath()),
+            'media_role' => $extension === 'mp4'
+                ? 'video'
+                : 'document',
+            'scan_status' => 'clean',
+            'storage_status' => 'available',
+            'is_primary' => true,
+            'sort_order' => 0,
+        ];
+    }
+
+    private function authorizeResourceUpdate(
+        ContentItem $contentItem,
+        User $user
+    ): void {
+        $isOwner = (int) $contentItem->owner_id === (int) $user->user_id;
+
+        $canEditOwn = $isOwner && $user->hasPermission('content.publish_own');
+        $canEditAny = $user->hasPermission('content.publish_any');
+
+        if (! $canEditOwn && ! $canEditAny) {
+            abort(403, 'You are not authorized to edit this resource.');
+        }
+    }
+
+    private function clearAuditContext(): void
+    {
+        if (! in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return;
+        }
+
+        DB::connection()->statement(
+            'SET @kui_actor_user_id = NULL, @kui_request_id = NULL, @kui_client_ip = NULL'
+        );
+    }
+
+    protected function requestPublication(int $contentId, int $userId): array
+    {
+        return DB::select(
+            'CALL sp_request_content_publication(?, ?)',
+            [$contentId, $userId]
+        );
+    }
 }

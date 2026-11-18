@@ -3,6 +3,8 @@
 namespace App\Http\Requests\AcademicResources;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Validator;
 
 class UpdateAcademicResourceRequest extends FormRequest
 {
@@ -59,6 +61,19 @@ class UpdateAcademicResourceRequest extends FormRequest
                 'max:1000',
             ],
 
+            'file' => [
+                'sometimes',
+                'file',
+                'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,mp4',
+            ],
+
+            'change_summary' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'max:1000',
+            ],
+
             'sharing_policy' => [
                 'sometimes',
                 'required',
@@ -72,5 +87,40 @@ class UpdateAcademicResourceRequest extends FormRequest
                 'max:1000',
             ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $file = $this->file('file');
+
+            if (! $file instanceof UploadedFile || ! $file->isValid()) {
+                return;
+            }
+
+            $extension = strtolower($file->guessExtension() ?? '');
+
+            if (! in_array($extension, [
+                'pdf', 'doc', 'docx', 'ppt',
+                'pptx', 'xls', 'xlsx', 'mp4',
+            ], true)) {
+                return;
+            }
+
+            $maxSize = $extension === 'mp4'
+                ? 100 * 1024 * 1024
+                : 20 * 1024 * 1024;
+
+            if ($file->getSize() > $maxSize) {
+                $limit = $extension === 'mp4'
+                    ? '100 MB'
+                    : '20 MB';
+
+                $validator->errors()->add(
+                    'file',
+                    "The uploaded file must not exceed {$limit}."
+                );
+            }
+        });
     }
 }
