@@ -60,6 +60,13 @@ return [
             'report' => false,
         ],
 
+        'resource_files' => [
+                        'driver' => 'local',
+                        'root' => storage_path('app/private/resources'),
+                        'visibility' => 'private',
+                        'throw' => true,
+        ],
+
     ],
 
     /*

@@ -19,10 +19,9 @@ class LoginController extends Controller
         $email = strtolower(trim($validated['email']));
 
         $user = User::where('email', $email)->first();
-        $isValidPassword = Hash::check($validated['password'], $user->password_hash);
 
         // Reject invalid credentials.
-        if (! $user || ! $isValidPassword) {
+        if (! $user || ! Hash::check($validated['password'], $user->password_hash)) {
             $this->recordSecurityEvent(
                 $request,
                 $user?->user_id,

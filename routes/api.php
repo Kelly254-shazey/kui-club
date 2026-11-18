@@ -11,8 +11,11 @@ use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\PreferenceController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\RbacController;
+use App\Http\Controllers\Api\V1\ResourceCategoryController;
+use App\Http\Controllers\Api\V1\AcademicResourceController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
@@ -62,5 +65,20 @@ Route::prefix('v1')->group(function () {
                 'userOverrides']);
             Route::patch('/overrides/{overrideId}/revoke',[RbacController::class, 'revokeOverride']);
         });    
+    });
+
+    Route::prefix('resources')->group(function () {
+        Route::get('/',[AcademicResourceController::class, 'index']);
+        Route::get('/categories',[ResourceCategoryController::class, 'index']);
+        Route::get('/{contentId}',[AcademicResourceController::class, 'show']
+        )->whereNumber('contentId');
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/',[AcademicResourceController::class, 'store'])
+                ->middleware(['permission:resources.upload','permission:content.publish_own',]);
+            Route::patch('/{contentId}',[AcademicResourceController::class, 'update']);
+            Route::delete('/{contentId}',[AcademicResourceController::class, 'destroy']);
+            Route::get('/{contentId}/download/{attachmentId}',[AcademicResourceController::class, 'download']);
+        });
     });
 });
