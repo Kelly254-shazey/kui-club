@@ -107,6 +107,79 @@ class CloudinaryStorageService
     }
 
     /**
+     * Upload project media (images and videos) to Cloudinary.
+     */
+    public function uploadProjectMedia(UploadedFile $file): array
+    {
+        $extension = strtolower(
+            pathinfo(
+                $file->getClientOriginalName(),
+                PATHINFO_EXTENSION
+            )
+        );
+
+        $allowedExtensions = [
+            'jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4',
+        ];
+
+        if (! in_array($extension, $allowedExtensions, true)) {
+            throw new RuntimeException(
+                'Unsupported project media file type.'
+            );
+        }
+
+        $resourceType = $extension === 'mp4'
+            ? 'video'
+            : 'image';
+
+        $publicId = (string) Str::uuid();
+
+        $result = $this->cloudinary
+            ->uploadApi()
+            ->upload(
+                $file->getRealPath(),
+                [
+                    AssetType::KEY => $resourceType,
+                    DeliveryType::KEY => 'authenticated',
+                    'folder' => 'kui-club/project-media',
+                    'public_id' => $publicId,
+                    'format' => $extension,
+                    'filename_override' => $file->getClientOriginalName(),
+                    'use_filename' => false,
+                    'unique_filename' => false,
+                ]
+            );
+
+        if (
+            ! isset($result['public_id']) ||
+            ! is_string($result['public_id']) ||
+            trim($result['public_id']) === ''
+        ) {
+            throw new RuntimeException(
+                'Cloudinary returned an incomplete upload response.'
+            );
+        }
+
+        return [
+            'storage_provider' => 'cloudinary',
+            'storage_key' => $result['public_id'],
+            'resource_type' => $resourceType,
+            'original_filename' => mb_substr(
+                basename($file->getClientOriginalName()),
+                0,
+                255
+            ),
+            'mime_type' => $file->getMimeType(),
+            'file_extension' => $extension,
+            'byte_size' => $file->getSize(),
+            'checksum_sha256' => hash_file(
+                'sha256',
+                $file->getRealPath()
+            ),
+        ];
+    }
+
+    /**
      * Generate a temporary authenticated download URL.
      *
      * Default expiration: 10 minutes.
@@ -176,6 +249,8 @@ class CloudinaryStorageService
     {
         return match ($extension) {
             'mp4' => 'video',
+
+            'jpg', 'jpeg', 'png', 'webp', 'gif' => 'image',
 
             'pdf', 'doc', 'docx',
             'ppt', 'pptx', 'xls', 'xlsx' => 'raw',
