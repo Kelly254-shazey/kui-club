@@ -79,6 +79,15 @@ class User extends Authenticatable
         );
     }
 
+    public function contentItems(): HasMany
+    {
+        return $this->hasMany(
+            ContentItem::class,
+            'owner_id',
+            'user_id'
+        );
+    }
+
     public function userRoles(): HasMany
     {
         return $this->hasMany(UserRole::class, 'user_id', 'user_id');

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ContentAttachment extends Model
@@ -49,5 +50,10 @@ class ContentAttachment extends Model
             'attachment_id',
             'attachment_id'
         );
+    }
+
+    public function contentItem(): BelongsTo
+    {
+        return $this->belongsTo(ContentItem::class, 'content_id', 'content_id');
     }
 }
