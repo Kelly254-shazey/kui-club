@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ProjectMediaController;
 use App\Http\Controllers\Api\V1\RbacController;
 use App\Http\Controllers\Api\V1\ResourceCategoryController;
+use App\Http\Controllers\Api\V1\ProjectIdeaController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -111,5 +112,23 @@ Route::prefix('v1')->group(function () {
         Route::get('/{id}/ratings',[ProjectController::class, 'ratings']);
 
     });
+
+    Route::prefix('ideas')->group(function () {
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/', [ProjectIdeaController::class, 'store']);
+            Route::post('/{id}/publish', [ProjectIdeaController::class,'publish'])->whereNumber('id'); 
+            Route::put('/{id}', [ProjectIdeaController::class,'update'])->whereNumber('id');
+            Route::delete('/{id}', [ProjectIdeaController::class,'destroy'])->whereNumber('id');
+            Route::post('/{id}/collaboration-requests', [ProjectIdeaController::class,'requestCollaboration'
+            ])->whereNumber('id')->middleware('permission:collaboration.request');
+            Route::put('/collaboration-requests/{id}', [ProjectIdeaController::class,'reviewCollaborationRequest'])->whereNumber('id');
+            Route::get('/collaboration-requests', [ProjectIdeaController::class, 'myCollaborationRequests']);
+
+        });
+        Route::get('/', [ProjectIdeaController::class, 'index']);
+        Route::get('/{id}', [ProjectIdeaController::class, 'show'])
+            ->whereNumber('id');
+        });
 
 });

@@ -83,6 +83,9 @@ class ForgotPasswordController extends Controller
             ]);
         }
 
-        return response()->json($genericResponse, 200);
+        return response()->json([
+            $genericResponse,
+            $token 
+        ],200);
     }
 }
