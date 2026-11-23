@@ -129,6 +129,9 @@ Route::prefix('v1')->group(function () {
             Route::put('/invitations/{id}/respond', [ProjectIdeaController::class,'respondToInvitation'
             ])->whereNumber('id');
             Route::post('/{id}/invitations/send',[ProjectIdeaController::class, 'sendInvitation']);
+            Route::get('/invitations/received',[ProjectIdeaController::class, 'receivedInvitations']);
+            Route::get('/invitations/sent',[ProjectIdeaController::class, 'sentInvitations']);
+            Route::put('/invitations/{id}/revoke',[ProjectIdeaController::class, 'revokeInvitation']);
         });
 
 

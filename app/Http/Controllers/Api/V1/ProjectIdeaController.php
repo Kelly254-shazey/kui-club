@@ -12,7 +12,9 @@ use App\Http\Requests\StoreCollaborationRequest;
 use App\Http\Requests\ReviewCollaborationRequest;
 use App\Http\Requests\RespondToIdeaInvitationRequest;
 use App\Http\Requests\StoreIdeaInvitationRequest;
-
+use App\Models\User;
+use App\Models\IdeaInvitation;
+use Illuminate\Support\Facades\DB;
 class ProjectIdeaController extends Controller
 {
     public function __construct(
@@ -202,4 +204,42 @@ class ProjectIdeaController extends Controller
         ]);
     }
 
+  
+    public function receivedInvitations(Request $request)
+    {
+        $invitations = $this->projectIdeaService->receivedInvitations(
+            $request->user()
+        );
+
+        return response()->json([
+            'message' => 'Received invitations retrieved successfully.',
+            'data' => $invitations,
+        ]);
+    }
+
+    public function sentInvitations(Request $request)
+    {
+        $invitations = $this->projectIdeaService->sentInvitations(
+            $request->user()
+        );
+
+        return response()->json([
+            'message' => 'Sent invitations retrieved successfully.',
+            'data' => $invitations,
+        ]);
+    }
+
+    public function revokeInvitation(Request $request, int $id)
+    {
+        $result = $this->projectIdeaService->revokeInvitation(
+            $request->user(),
+            $id
+        );
+
+        return response()->json([
+            'message' => 'Invitation revoked successfully.',
+            'data' => $result,
+        ]);
+    }
 }
+

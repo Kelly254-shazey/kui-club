@@ -595,4 +595,71 @@ private function findOrCreateSkill(string $name): Skill
             ];
         });
     }
+
+    public function receivedInvitations(User $user)
+    {
+        return IdeaInvitation::query()
+            ->where('invited_user_id', $user->user_id)
+            ->with([
+                'idea:content_id,idea_title,collaboration_status',
+                'inviter:user_id,display_name',
+            ])
+            ->orderByDesc('invited_at')
+            ->paginate(10);
+    }
+
+    public function sentInvitations(User $user)
+    {
+        return IdeaInvitation::query()
+            ->where('invited_by', $user->user_id)
+            ->with([
+                'idea:content_id,idea_title,collaboration_status',
+                'invitedUser:user_id,display_name',
+            ])
+            ->orderByDesc('invited_at')
+            ->paginate(10);
+    }
+
+    public function revokeInvitation(User $user, int $invitationId): array
+    {
+        return DB::transaction(function () use ($user, $invitationId) {
+
+            $invitation = IdeaInvitation::query()
+                ->where('invitation_id', $invitationId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Only the person who sent the invitation can revoke it.
+            if ((int) $invitation->invited_by !== (int) $user->user_id) {
+                throw new AuthorizationException(
+                    'You are not authorized to revoke this invitation.'
+                );
+            }
+
+            // Only pending invitations can be revoked.
+            if ($invitation->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'invitation' => [
+                        'Only pending invitations can be revoked.'
+                    ],
+                ]);
+            }
+
+            $this->actorContext->set($user);
+
+            try {
+                $invitation->update([
+                    'status' => 'revoked',
+                    'responded_at' => now(),
+                ]);
+            } finally {
+                $this->actorContext->clear();
+            }
+
+            return [
+                'invitation_id' => $invitation->invitation_id,
+                'status' => $invitation->status,
+            ];
+        });
+    }
 }
