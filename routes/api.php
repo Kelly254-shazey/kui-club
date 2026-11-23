@@ -120,15 +120,22 @@ Route::prefix('v1')->group(function () {
             Route::post('/{id}/publish', [ProjectIdeaController::class,'publish'])->whereNumber('id'); 
             Route::put('/{id}', [ProjectIdeaController::class,'update'])->whereNumber('id');
             Route::delete('/{id}', [ProjectIdeaController::class,'destroy'])->whereNumber('id');
-            Route::post('/{id}/collaboration-requests', [ProjectIdeaController::class,'requestCollaboration'
+            Route::post('/{id}/request-collaboration', [ProjectIdeaController::class,'requestCollaboration'
             ])->whereNumber('id')->middleware('permission:collaboration.request');
             Route::put('/collaboration-requests/{id}', [ProjectIdeaController::class,'reviewCollaborationRequest'])->whereNumber('id');
             Route::get('/collaboration-requests', [ProjectIdeaController::class, 'myCollaborationRequests']);
-
+            Route::get('/{id}/collaboration-requests', [ProjectIdeaController::class,'incomingCollaborationRequests'
+            ])->whereNumber('id');
+            Route::put('/invitations/{id}/respond', [ProjectIdeaController::class,'respondToInvitation'
+            ])->whereNumber('id');
+            Route::post('/{id}/invitations/send',[ProjectIdeaController::class, 'sendInvitation']);
         });
+
+
         Route::get('/', [ProjectIdeaController::class, 'index']);
         Route::get('/{id}', [ProjectIdeaController::class, 'show'])
             ->whereNumber('id');
-        });
+            
+    });
 
 });

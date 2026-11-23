@@ -11,6 +11,10 @@ use App\Models\CollaborationRequest;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
+use App\Models\IdeaCollaborator;
+use App\Models\IdeaInvitation;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 
 class ProjectIdeaService
 {
@@ -21,7 +25,6 @@ class ProjectIdeaService
     public function createIdea(User $user, array $data): ProjectIdea
     {
         $this->actorContext->set($user);
-
         try {
             return DB::transaction(function () use ($user, $data) {
 
@@ -436,4 +439,160 @@ private function findOrCreateSkill(string $name): Skill
     }
 
 
+    public function getIncomingCollaborationRequests(User $user, int $ideaId)
+    {
+        $idea = ProjectIdea::with('contentItem')->findOrFail($ideaId);
+
+        $isOwner = $idea->contentItem->owner_id === $user->user_id;
+        $canReviewAny = $user->hasPermission('ideas.review_any');
+
+        if (!$isOwner && !$canReviewAny) {
+            abort(403, 'You are not authorized to view these collaboration requests.');
+        }
+
+        return CollaborationRequest::with([
+            'requester:user_id,display_name',
+        ])
+            ->where('idea_id', $ideaId)
+            ->latest('requested_at')
+            ->paginate(10)
+            ->through(function ($request) {
+                return [
+                    'collaboration_request_id' => $request->collaboration_request_id,
+                    'requester' => [
+                        'user_id' => $request->requester->user_id,
+                        'display_name' => $request->requester->display_name,
+                    ],
+                    'request_message' => $request->request_message,
+                    'status' => $request->status,
+                    'requested_at' => $request->requested_at,
+                    'responded_at' => $request->responded_at,
+                ];
+            });
+    }
+
+
+
+    public function respondToInvitation(
+        User $user,
+        int $invitationId,
+        string $response
+    ): array {
+        $this->actorContext->set($user);
+
+        try {
+            $result = DB::select(
+                'CALL sp_respond_to_idea_invitation(?, ?, ?)',
+                [
+                    $invitationId,
+                    $user->user_id,
+                    $response,
+                ]
+            );
+
+            return [
+                'invitation_id' => $result[0]->invitation_id,
+                'response' => $result[0]->response,
+            ];
+        } finally {
+            $this->actorContext->clear();
+        }
+    }
+
+    public function sendInvitation(User $user, int $ideaId, array $data): array
+    {
+        return DB::transaction(function () use ($user, $ideaId, $data) {
+
+            // Lock the idea's content record to prevent concurrent changes.
+            $contentItem = ContentItem::query()
+                ->where('content_id', $ideaId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $idea = ProjectIdea::query()
+                ->where('content_id', $ideaId)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Only the idea owner can send invitations.
+            if ((int) $contentItem->owner_id !== (int) $user->user_id) {
+                throw new AuthorizationException(
+                    'Only the idea owner can send invitations.'
+                );
+            }
+
+            // Only published ideas can receive invitations.
+            if (
+                $contentItem->lifecycle_status !== 'published' ||
+                $contentItem->deleted_at !== null
+            ) {
+                throw ValidationException::withMessages([
+                    'idea' => ['This idea is not available for invitations.'],
+                ]);
+            }
+
+            // Invitations are not allowed for paused or completed ideas.
+            if (!in_array($idea->collaboration_status, ['open', 'in_progress'])) {
+                throw ValidationException::withMessages([
+                    'idea' => ['This idea is not accepting collaborators.'],
+                ]);
+            }
+
+            $inviteeId = (int) $data['invited_user_id'];
+
+            // The owner cannot invite themselves.
+            if ($inviteeId === (int) $user->user_id) {
+                throw ValidationException::withMessages([
+                    'invited_user_id' => ['You cannot invite yourself.'],
+                ]);
+            }
+
+            // Do not invite someone who is already an active collaborator.
+            $alreadyCollaborating = IdeaCollaborator::query()
+                ->where('idea_id', $ideaId)
+                ->where('user_id', $inviteeId)
+                ->where('status', 'active')
+                ->exists();
+
+            if ($alreadyCollaborating) {
+                throw ValidationException::withMessages([
+                    'invited_user_id' => ['This user is already a collaborator.'],
+                ]);
+            }
+
+            // Prevent duplicate pending invitations.
+            $pendingInvitation = IdeaInvitation::query()
+                ->where('idea_id', $ideaId)
+                ->where('invited_user_id', $inviteeId)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($pendingInvitation) {
+                throw ValidationException::withMessages([
+                    'invited_user_id' => ['This user already has a pending invitation.'],
+                ]);
+            }
+
+            $this->actorContext->set($user);
+
+            try {
+                $invitation = IdeaInvitation::create([
+                    'idea_id' => $ideaId,
+                    'invited_user_id' => $inviteeId,
+                    'invited_by' => $user->user_id,
+                    'invitation_message' => $data['invitation_message'] ?? null,
+                    'status' => 'pending',
+                ]);
+            } finally {
+                $this->actorContext->clear();
+            }
+
+            return [
+                'invitation_id' => $invitation->invitation_id,
+                'idea_id' => $invitation->idea_id,
+                'invited_user_id' => $invitation->invited_user_id,
+                'status' => $invitation->status,
+            ];
+        });
+    }
 }

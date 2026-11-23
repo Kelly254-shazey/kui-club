@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use App\Http\Requests\UpdateProjectIdeaRequest;
 use App\Http\Requests\StoreCollaborationRequest;
 use App\Http\Requests\ReviewCollaborationRequest;
+use App\Http\Requests\RespondToIdeaInvitationRequest;
+use App\Http\Requests\StoreIdeaInvitationRequest;
 
 class ProjectIdeaController extends Controller
 {
@@ -142,7 +144,7 @@ class ProjectIdeaController extends Controller
         ]);
     }
 
-
+    //requester 
     public function myCollaborationRequests(Request $request): JsonResponse
     {
         $requests = $this->projectIdeaService
@@ -151,6 +153,52 @@ class ProjectIdeaController extends Controller
         return response()->json([
             'message' => 'Your collaboration requests retrieved successfully.',
             'data' => $requests,
+        ]);
+    }
+
+
+    //idea owner
+    public function incomingCollaborationRequests(
+        Request $request,
+        int $id
+    ): JsonResponse {
+        $requests = $this->projectIdeaService
+            ->getIncomingCollaborationRequests($request->user(), $id);
+
+        return response()->json([
+            'message' => 'Incoming collaboration requests retrieved successfully.',
+            'data' => $requests,
+        ]);
+    }
+    
+    public function sendInvitation(StoreIdeaInvitationRequest $request,
+    int $id) {
+        $invitation = $this->projectIdeaService->sendInvitation(
+            $request->user(),
+            $id,
+            $request->validated()
+        );
+
+        return response()->json([
+            'message' => 'Invitation sent successfully.',
+            'data' => $invitation,
+        ], 201);
+    }
+
+
+    public function respondToInvitation(
+        RespondToIdeaInvitationRequest $request,
+        int $id
+    ): JsonResponse {
+        $result = $this->projectIdeaService->respondToInvitation(
+            $request->user(),
+            $id,
+            $request->validated()['response']
+        );
+
+        return response()->json([
+            'message' => 'Invitation response submitted successfully.',
+            'data' => $result,
         ]);
     }
 

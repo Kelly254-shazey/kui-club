@@ -31,7 +31,8 @@ class IdeaCollaborator extends Model
             'left_at' => 'datetime',
         ];
     }
-
+    
+    //
     public function idea(): BelongsTo
     {
         return $this->belongsTo(

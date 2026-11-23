@@ -39,7 +39,7 @@ class IdeaInvitation extends Model
             'content_id'
         );
     }
-
+        
     public function invitedUser(): BelongsTo
     {
         return $this->belongsTo(
