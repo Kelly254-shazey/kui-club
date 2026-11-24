@@ -1,0 +1,141 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AcademicResourceController;
+use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
+use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
+use App\Http\Controllers\Api\V1\Auth\LoginController;
+use App\Http\Controllers\Api\V1\Auth\LogoutController;
+use App\Http\Controllers\Api\V1\Auth\RegisterController;
+use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
+use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\PreferenceController;
+use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\ProjectCommentController;
+use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\ProjectMediaController;
+use App\Http\Controllers\Api\V1\RbacController;
+use App\Http\Controllers\Api\V1\ResourceCategoryController;
+use App\Http\Controllers\Api\V1\ProjectIdeaController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+});
+
+Route::prefix('v1')->group(function () {
+
+    Route::prefix('auth')->group(function () {
+        Route::middleware('throttle:5,1')->group(function () {
+            Route::post('/register', [RegisterController::class, 'store']);
+            Route::post('/verify-email', [VerifyEmailController::class, 'store']);
+            Route::post('/login', [LoginController::class, 'store']);
+            Route::post('/forgot-password', [ForgotPasswordController::class, 'store']);
+            Route::post('/reset-password', [ResetPasswordController::class, 'store']);
+        });
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/logout', [LogoutController::class, 'store']);
+            Route::patch('/password', [ChangePasswordController::class, 'update']);
+        });
+    });
+
+    Route::prefix('users')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProfileController::class, 'index']);
+        Route::patch('/profile', [ProfileController::class, 'update']);
+        Route::get('/profile', [ProfileController::class, 'show']);
+        Route::get('/preferences', [PreferenceController::class, 'show']);
+        Route::patch('/preferences', [PreferenceController::class, 'update']);
+    });
+
+    Route::prefix('rbac')->middleware('auth:sanctum')->group(function () {
+        Route::get('/roles', [RbacController::class, 'roles']);
+        Route::get('/my-access', [RbacController::class, 'myAccess']);
+
+        Route::middleware('permission:rbac.assign')->group(function () {
+            Route::post('/assign-role', [RbacController::class, 'assignRole']);
+            Route::post('/revoke-role', [RbacController::class, 'revokeRole']);
+
+        });
+
+        Route::middleware('permission:rbac.assign_privileged')->group(function () {
+            Route::post('/overrides', [RbacController::class, 'createOverride']);
+            Route::get('/{userId}/overrides', [RbacController::class,
+                'userOverrides']);
+            Route::patch('/overrides/{overrideId}/revoke', [RbacController::class, 'revokeOverride']);
+        });
+    });
+
+    Route::prefix('resources')->group(function () {
+        Route::get('/', [AcademicResourceController::class, 'index']);
+        Route::get('/categories', [ResourceCategoryController::class, 'index']);
+        Route::get('/{contentId}', [AcademicResourceController::class, 'show']
+        )->whereNumber('contentId');
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/', [AcademicResourceController::class, 'store'])
+                ->middleware(['permission:resources.upload', 'permission:content.publish_own']);
+            Route::patch('/{contentId}', [AcademicResourceController::class, 'update']);
+            Route::delete('/{contentId}', [AcademicResourceController::class, 'destroy']);
+            Route::get('/{contentId}/download/{attachmentId}', [AcademicResourceController::class, 'download']);
+        });
+    });
+
+    Route::prefix('projects')->group(function () {
+
+        Route::middleware('auth:sanctum')->group(function () {
+
+            Route::post('/', [ProjectController::class, 'store']);
+            Route::get('/', [ProjectController::class, 'index']);
+            Route::get('/{id}', [ProjectController::class, 'show'])
+                ->whereNumber('id');
+            Route::put('/{id}', [ProjectController::class, 'update'])
+                ->whereNumber('id');
+            Route::delete('/{id}', [ProjectController::class, 'destroy']);
+            Route::post('/{id}/publish',[ProjectController::class, 'publish']);
+
+            //media routes
+            Route::post('/{projectId}/media', [ProjectMediaController::class, 'store']);
+            Route::get('/{projectId}/media', [ProjectMediaController::class, 'index']);
+            Route::delete('/{projectId}/media/{mediaId}', [ProjectMediaController::class, 'destroy']);
+
+            //comment routes
+            Route::post('/{projectId}/comments', [ProjectCommentController::class, 'store']);
+            Route::get('/{projectId}/comments',[ProjectCommentController::class, 'index']);
+            Route::put('/{projectId}/comments/{commentId}',[ProjectCommentController::class, 'update']);
+            Route::delete('/{projectId}/comments/{commentId}',[ProjectCommentController::class, 'destroy']);
+            Route::post('/{id}/ratings',[ProjectController::class, 'rate']);
+        });
+
+        Route::get('/{id}/ratings',[ProjectController::class, 'ratings']);
+
+    });
+
+    Route::prefix('ideas')->group(function () {
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/', [ProjectIdeaController::class, 'store']);
+            Route::post('/{id}/publish', [ProjectIdeaController::class,'publish'])->whereNumber('id'); 
+            Route::put('/{id}', [ProjectIdeaController::class,'update'])->whereNumber('id');
+            Route::delete('/{id}', [ProjectIdeaController::class,'destroy'])->whereNumber('id');
+            Route::post('/{id}/request-collaboration', [ProjectIdeaController::class,'requestCollaboration'
+            ])->whereNumber('id')->middleware('permission:collaboration.request');
+            Route::put('/collaboration-requests/{id}', [ProjectIdeaController::class,'reviewCollaborationRequest'])->whereNumber('id');
+            Route::get('/collaboration-requests', [ProjectIdeaController::class, 'myCollaborationRequests']);
+            Route::get('/{id}/collaboration-requests', [ProjectIdeaController::class,'incomingCollaborationRequests'
+            ])->whereNumber('id');
+            Route::put('/invitations/{id}/respond', [ProjectIdeaController::class,'respondToInvitation'
+            ])->whereNumber('id');
+            Route::post('/{id}/invitations/send',[ProjectIdeaController::class, 'sendInvitation']);
+        });
+
+
+        Route::get('/', [ProjectIdeaController::class, 'index']);
+        Route::get('/{id}', [ProjectIdeaController::class, 'show'])
+            ->whereNumber('id');
+            
+    });
+
+});
