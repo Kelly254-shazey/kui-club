@@ -1,75 +1,55 @@
 import api from '../../services/api/index';
 
-const adminService = {
-  dashboard: async () => {
-    const response = await api.get('/admin/dashboard');
-    return response.data;
-  },
+const DEV_BYPASS = import.meta.env.VITE_DEV_BYPASS_AUTH === 'true' && import.meta.env.DEV;
 
-  users: async (params = {}) => {
-    const response = await api.get('/admin/users', { params });
-    return response.data;
-  },
+const mockResponse = (data) => ({ data: { data, success: true } });
 
-  userDetail: async (id) => {
-    const response = await api.get(`/admin/users/${id}`);
-    return response.data;
-  },
+const mockAdmin = {
+  dashboard: async () => mockResponse({
+    total_users: 0,
+    new_users_today: 0,
+    active_members: 0,
+    membership_rate: 0,
+    total_resources: 0,
+    pending_resources: 0,
+    total_events: 0,
+    upcoming_events: 0,
+    total_reports: 0,
+    pending_reports: 0,
+    total_groups: 0,
+    total_group_members: 0,
+    recent_users: [],
+  }),
+  users: async () => mockResponse([]),
+  userDetail: async () => mockResponse({}),
+  assignRole: async () => mockResponse({ success: true }),
+  revokeRole: async () => mockResponse({ success: true }),
+  roles: async () => mockResponse([]),
+  permissions: async () => mockResponse([]),
+  settings: async () => mockResponse({}),
+  updateSettings: async () => mockResponse({ success: true }),
+  featureFlags: async () => mockResponse([]),
+  updateFeatureFlag: async () => mockResponse({ success: true }),
+  reports: async () => mockResponse([]),
+  reviewReport: async () => mockResponse({ success: true }),
+  moderateContent: async () => mockResponse({ success: true }),
+};
 
-  assignRole: async (userId, roleId) => {
-    const response = await api.post(`/admin/users/${userId}/roles`, { role_id: roleId });
-    return response.data;
-  },
-
-  revokeRole: async (userId, roleId) => {
-    const response = await api.delete(`/admin/users/${userId}/roles/${roleId}`);
-    return response.data;
-  },
-
-  roles: async () => {
-    const response = await api.get('/admin/roles');
-    return response.data;
-  },
-
-  permissions: async () => {
-    const response = await api.get('/admin/permissions');
-    return response.data;
-  },
-
-  settings: async () => {
-    const response = await api.get('/admin/settings');
-    return response.data;
-  },
-
-  updateSettings: async (settings) => {
-    const response = await api.put('/admin/settings', settings);
-    return response.data;
-  },
-
-  featureFlags: async () => {
-    const response = await api.get('/admin/feature-flags');
-    return response.data;
-  },
-
-  updateFeatureFlag: async (id, enabled) => {
-    const response = await api.patch(`/admin/feature-flags/${id}`, { enabled });
-    return response.data;
-  },
-
-  reports: async (params = {}) => {
-    const response = await api.get('/admin/reports', { params });
-    return response.data;
-  },
-
-  reviewReport: async (id, decision) => {
-    const response = await api.post(`/admin/reports/${id}/review`, { decision });
-    return response.data;
-  },
-
-  moderateContent: async (id, action) => {
-    const response = await api.post(`/admin/content/${id}/moderate`, { action });
-    return response.data;
-  },
+const adminService = DEV_BYPASS ? mockAdmin : {
+  dashboard: async () => api.get('/admin/dashboard'),
+  users: async (params = {}) => api.get('/admin/users', { params }),
+  userDetail: async (id) => api.get(`/admin/users/${id}`),
+  assignRole: async (userId, roleId) => api.post(`/admin/users/${userId}/roles`, { role_id: roleId }),
+  revokeRole: async (userId, roleId) => api.delete(`/admin/users/${userId}/roles/${roleId}`),
+  roles: async () => api.get('/admin/roles'),
+  permissions: async () => api.get('/admin/permissions'),
+  settings: async () => api.get('/admin/settings'),
+  updateSettings: async (settings) => api.put('/admin/settings', settings),
+  featureFlags: async () => api.get('/admin/feature-flags'),
+  updateFeatureFlag: async (id, enabled) => api.patch(`/admin/feature-flags/${id}`, { enabled }),
+  reports: async (params = {}) => api.get('/admin/reports', { params }),
+  reviewReport: async (id, decision) => api.post(`/admin/reports/${id}/review`, { decision }),
+  moderateContent: async (id, action) => api.post(`/admin/content/${id}/moderate`, { action }),
 };
 
 export default adminService;

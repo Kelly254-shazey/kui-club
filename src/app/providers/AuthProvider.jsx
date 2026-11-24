@@ -12,8 +12,8 @@ function getStoredUser() {
 }
 
 export default function AuthProvider({ children }) {
-  const [user, setUser] = useState(getStoredUser);
-  const [token, setToken] = useState(getStoredToken);
+  const [user, setUser] = useState(() => getStoredUser());
+  const [token, setToken] = useState(() => getStoredToken());
 
   const login = useCallback((newToken, newUser) => {
     setToken(newToken);
@@ -54,6 +54,8 @@ export default function AuthProvider({ children }) {
     user,
     token,
     isAuthenticated,
+    loading: false,
+    ready: true,
     login,
     logout,
     updateUser,

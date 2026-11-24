@@ -4,6 +4,7 @@ import AuthLayout from '../../layouts/AuthLayout';
 import ProtectedRoute from '../../components/navigation/ProtectedRoute';
 import Home from '../../pages/Home';
 import About from '../../pages/About';
+import NotFound from '../../pages/NotFound';
 import QuestionListing from '../../features/questions/QuestionListing';
 import QuestionDetails from '../../features/questions/QuestionDetails';
 import AskQuestion from '../../features/questions/AskQuestion';
@@ -85,6 +86,7 @@ const router = createBrowserRouter([
       { path: 'profile', element: <ProtectedRoute><ProfileView /></ProtectedRoute> },
       { path: 'profile/edit', element: <ProtectedRoute><ProfileEdit /></ProtectedRoute> },
       { path: 'resources/:id/edit', element: <ProtectedRoute><ResourceUpload /></ProtectedRoute> },
+      { path: '*', element: <NotFound /> },
     ],
   },
   {

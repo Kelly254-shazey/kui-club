@@ -38,18 +38,19 @@ export default function Register() {
 
     setLoading(true);
 
-    try {
-      const response = await authService.register({
-        first_name: formData.firstName,
-        last_name: formData.lastName,
-        email: formData.email,
-        password: formData.password,
-        student_id: formData.studentId || undefined,
-      });
-      const { token, user } = response.data;
-      login(token, user);
-      navigate('/dashboard');
-    } catch {
+try {
+        const response = await authService.register({
+          first_name: formData.firstName,
+          last_name: formData.lastName,
+          email: formData.email,
+          password: formData.password,
+          student_id: formData.studentId || undefined,
+        });
+        const { token, user } = response.data;
+        login(token, user);
+        const isAdmin = user.role === 'administrator' || (user.roles || []).includes('administrator');
+        navigate(isAdmin ? '/admin' : '/dashboard');
+      } catch {
       setError('Registration failed. Please try again.');
     } finally {
       setLoading(false);

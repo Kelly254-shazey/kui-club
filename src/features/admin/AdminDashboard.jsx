@@ -24,6 +24,8 @@ const AdminDashboard = () => {
     loadStats();
   }, []);
 
+  const recentUsers = stats?.recent_users || [];
+
   if (loading) return <Loading text="Loading admin dashboard..." />;
 
   return (

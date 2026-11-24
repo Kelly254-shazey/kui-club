@@ -10,20 +10,20 @@ const ProtectedRoute = ({ children, roles, permissions }) => {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/" replace />;
   }
 
   if (roles && roles.length > 0) {
     const hasAnyRole = roles.some((role) => hasRole(role));
     if (!hasAnyRole) {
-      return <Navigate to="/dashboard" replace />;
+      return <Navigate to="/" replace />;
     }
   }
 
   if (permissions && permissions.length > 0) {
     const hasAnyPermission = permissions.some((permission) => hasPermission(permission));
     if (!hasAnyPermission) {
-      return <Navigate to="/dashboard" replace />;
+      return <Navigate to="/" replace />;
     }
   }
 

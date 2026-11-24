@@ -1,11 +1,12 @@
 import { Outlet, NavLink } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { Shield, User, LogOut, Settings } from 'lucide-react';
+import { Shield, Users, BarChart2, LogOut, Settings } from 'lucide-react';
 
 const adminLinks = [
-  { name: 'Dashboard', path: '/admin/dashboard', icon: <Shield size={20} /> },
-  { name: 'Users', path: '/admin/users', icon: <User size={20} /> },
+  { name: 'Dashboard', path: '/admin', icon: <Shield size={20} /> },
+  { name: 'Users', path: '/admin/users', icon: <Users size={20} /> },
   { name: 'Roles', path: '/admin/roles', icon: <Shield size={20} /> },
+  { name: 'Reports', path: '/admin/reports', icon: <BarChart2 size={20} /> },
   { name: 'Settings', path: '/admin/settings', icon: <Settings size={20} /> },
 ];
 

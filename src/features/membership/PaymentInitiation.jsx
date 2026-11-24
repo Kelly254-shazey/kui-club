@@ -13,6 +13,7 @@ const PaymentInitiation = () => {
   const [searchParams] = useSearchParams();
   const [paymentMethod, setPaymentMethod] = useState('mpesa');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const planId = searchParams.get('plan_id') || searchParams.get('plan');
   const [amount, setAmount] = useState(searchParams.get('amount') || '');
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState('');

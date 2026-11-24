@@ -13,12 +13,18 @@ const EventDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [rsvpLoading, setRsvpLoading] = useState(false);
+  const [eventDate, setEventDate] = useState(null);
+  const [isUpcoming, setIsUpcoming] = useState(false);
 
   useEffect(() => {
     const loadEvent = async () => {
       try {
         const response = await eventService.detail(id);
-        setEvent(response.data.data || response.data);
+        const eventData = response.data.data || response.data;
+        setEvent(eventData);
+        const date = eventData?.date ? new Date(eventData.date) : null;
+        setEventDate(date);
+        setIsUpcoming(date ? date >= new Date() : false);
       } catch {
         setError('Failed to load event.');
       } finally {
@@ -31,8 +37,6 @@ const EventDetails = () => {
 
   const isOwner = user && event?.organizer_id === user.id;
   const isRegistered = event?.is_registered || false;
-  const eventDate = event?.date ? new Date(event.date) : null;
-  const isUpcoming = eventDate ? eventDate >= new Date() : false;
 
   const handleRSVP = async () => {
     if (!isAuthenticated) return;

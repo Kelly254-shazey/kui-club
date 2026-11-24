@@ -28,7 +28,7 @@ export default function Navbar() {
 
   const authLinks = isAuthenticated
     ? [
-        { name: 'Logout', path: null, onClick: logout },
+        { name: 'Logout', onClick: logout },
       ]
     : [
         { name: 'Login', path: '/login' },
@@ -64,13 +64,23 @@ export default function Navbar() {
               </Link>
             ))}
           {authLinks.map((link) => (
-            <button
-              key={link.name}
-              onClick={link.onClick}
-              className="nav-link nav-link-button"
-            >
-              {link.name}
-            </button>
+            link.path ? (
+              <Link
+                key={link.name}
+                to={link.path}
+                className={`nav-link ${location.pathname === link.path ? 'active' : ''}`}
+              >
+                {link.name}
+              </Link>
+            ) : (
+              <button
+                key={link.name}
+                onClick={link.onClick}
+                className="nav-link nav-link-button"
+              >
+                {link.name}
+              </button>
+            )
           ))}
         </div>
 
@@ -101,16 +111,27 @@ export default function Navbar() {
               </Link>
             ))}
           {authLinks.map((link) => (
-            <button
-              key={link.name}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                if (link.onClick) link.onClick();
-              }}
-              className="mobile-nav-link mobile-nav-link-button"
-            >
-              {link.name}
-            </button>
+            link.path ? (
+              <Link
+                key={link.name}
+                to={link.path}
+                className="mobile-nav-link"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                {link.name}
+              </Link>
+            ) : (
+              <button
+                key={link.name}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  if (link.onClick) link.onClick();
+                }}
+                className="mobile-nav-link mobile-nav-link-button"
+              >
+                {link.name}
+              </button>
+            )
           ))}
         </div>
       )}

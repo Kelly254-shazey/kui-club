@@ -24,7 +24,8 @@ export default function Login() {
       const response = await authService.login(formData);
       const { token, user } = response.data;
       login(token, user);
-      navigate('/dashboard');
+      const isAdmin = user.role === 'administrator' || (user.roles || []).includes('administrator');
+      navigate(isAdmin ? '/admin' : '/dashboard');
     } catch {
       setError('Invalid credentials. Please try again.');
     } finally {
