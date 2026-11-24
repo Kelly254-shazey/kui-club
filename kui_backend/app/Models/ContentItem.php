@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ContentItem extends Model
 {
-    use SoftDeletes;
+    //use SoftDeletes;
 
     protected $table = 'content_items';
 
@@ -60,5 +60,14 @@ class ContentItem extends Model
     public function attachments(): HasMany
     {
         return $this->hasMany(ContentAttachment::class, 'content_id', 'content_id');
+    }
+
+    public function projectIdea(): HasOne
+    {
+        return $this->hasOne(
+            ProjectIdea::class,
+            'content_id',
+            'content_id'
+        );
     }
 }
