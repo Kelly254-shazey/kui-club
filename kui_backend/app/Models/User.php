@@ -103,4 +103,22 @@ class User extends Authenticatable
             ->where('permission_key', $permission)
             ->exists();
     }
+
+    public function receivedEventInvitations(): HasMany
+    {
+        return $this->hasMany(
+            EventInvitation::class,
+            'invited_user_id',
+            'user_id'
+        );
+    }
+
+    public function sentEventInvitations(): HasMany
+    {
+        return $this->hasMany(
+            EventInvitation::class,
+            'invited_by',
+            'user_id'
+        );
+    }
 }

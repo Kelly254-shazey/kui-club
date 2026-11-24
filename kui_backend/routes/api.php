@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\ProjectMediaController;
 use App\Http\Controllers\Api\V1\RbacController;
 use App\Http\Controllers\Api\V1\ResourceCategoryController;
 use App\Http\Controllers\Api\V1\ProjectIdeaController;
+use App\Http\Controllers\Api\V1\EventController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -137,5 +138,30 @@ Route::prefix('v1')->group(function () {
             ->whereNumber('id');
             
     });
+
+    Route::prefix('events')->group(function () {
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/{eventId}/register',[EventController::class, 'register']);
+            Route::post('/', [EventController::class, 'store']);
+            Route::patch('/{eventId}/publish', [EventController::class,'publish']);
+
+            //cancel event 
+            Route::patch('/{eventId}/cancel', [EventController::class,'cancel']);
+            //update event
+            Route::put('/{eventId}', [EventController::class,'update']);
+
+            //Cancel event registration
+            Route::patch('/{registrationId}/cancel-registrations', [EventController::class,'cancelRegistration']);
+            Route::post('/{eventId}/invitations', [EventController::class, 'inviteUser']);
+            Route::patch('/{invitationId}/respond',[EventController::class, 'respondToInvitation']);
+            Route::get('/my-event-invitations',[EventController::class, 'myInvitations']);
+            Route::get('/my-sent-event-invitations',[EventController::class, 'sentInvitations']);
+            Route::delete('/{eventId}', [EventController::class, 'destroy']);
+        });  
+
+        Route::get('/', [EventController::class, 'index']);
+        Route::get('/{eventId}', [EventController::class, 'show']);  
+     });
 
 });

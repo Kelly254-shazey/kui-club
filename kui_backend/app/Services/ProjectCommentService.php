@@ -9,8 +9,14 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+
 class ProjectCommentService
 {
+    public function __construct(
+       protected DatabaseActorContext $actorContext
+    )
+    {}
+
     public function create(
         User $user,
         Project $project,
@@ -46,8 +52,8 @@ class ProjectCommentService
             }
         }
 
-        $actorContext = app(DatabaseActorContext::class);
-        $actorContext->set($user);
+        
+            $this->actorContext->set($user);
 
         try {
             // First create the parent content record.
@@ -75,7 +81,7 @@ class ProjectCommentService
 
             return $comment->load('contentItem', 'parent');
         } finally {
-            $actorContext->clear();
+            $this->actorContext->clear();
         }
     }
 

@@ -24,6 +24,8 @@ class ProjectIdeaService
 
     public function createIdea(User $user, array $data): ProjectIdea
     {
+
+        //Set the actor ID so the trigger knows who created the event
         $this->actorContext->set($user);
         try {
             return DB::transaction(function () use ($user, $data) {
