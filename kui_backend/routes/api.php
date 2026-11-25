@@ -17,6 +17,10 @@ use App\Http\Controllers\Api\V1\RbacController;
 use App\Http\Controllers\Api\V1\ResourceCategoryController;
 use App\Http\Controllers\Api\V1\ProjectIdeaController;
 use App\Http\Controllers\Api\V1\EventController;
+use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\GroupMembershipController;
+use App\Http\Controllers\Api\V1\DiscussionController;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -163,5 +167,51 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [EventController::class, 'index']);
         Route::get('/{eventId}', [EventController::class, 'show']);  
      });
+
+    Route::prefix('groups')->group(function () {
+
+        Route::middleware('auth:sanctum')->group(function () {
+
+            Route::post('/', [GroupController::class, 'store']);
+            Route::post('/{groupId}/join-requests',[GroupMembershipController::class, 'requestToJoin']);
+            Route::patch('/join-requests/{requestId}/review',[GroupMembershipController::class, 'reviewRequest']);
+            Route::post('/{groupId}/leave',[GroupMembershipController::class, 'leaveGroup']);
+            Route::patch('/{groupId}/leadership',[GroupMembershipController::class, 'transferLeadership']);
+            Route::put('/{groupId}', [GroupController::class, 'update']);
+            Route::get('/{groupId}/join-requests',[GroupMembershipController::class, 'pendingRequests']);
+            Route::get('/{groupId}/members',[GroupController::class, 'members']);
+
+            Route::delete('/{groupId}/members',[GroupMembershipController::class, 'removeMember']);
+            Route::patch('/{groupId}/co-leader',[GroupMembershipController::class, 'assignCoLeader']);
+
+
+        });
+        Route::get('/', [GroupController::class, 'index']);
+        Route::get('/{groupId}', [GroupController::class, 'show']);
+    });
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::prefix('discussions')->group(function () {
+
+            // General forum
+            Route::get('/forum', [DiscussionController::class, 'forumThreads']);
+
+            // Create a thread
+            Route::post('/threads', [DiscussionController::class, 'storeThread']);
+
+            // Group discussions
+            Route::get('/groups/{groupId}', [DiscussionController::class, 'groupThreads']);
+
+            // Thread posts and replies
+            Route::get('/threads/{threadId}/posts', [DiscussionController::class, 'threadPosts']);
+
+            Route::post('/threads/{threadId}/posts', [DiscussionController::class, 'storePost']);
+            Route::patch('/posts/{postId}', [DiscussionController::class,'updatePost']);
+            Route::post('/content/{contentId}/moderate', [DiscussionController::class,'moderateContent']);
+        });
+    });
+
+
+        
 
 });
