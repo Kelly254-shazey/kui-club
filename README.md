@@ -1,6 +1,6 @@
 # KUI Club Platform — Database Architecture & System Flow Guide
 
-This repository contains the complete, production-ready **MySQL & MariaDB** database (`KUI_Club_MySQL_Production.sql`) — verified across **MySQL 8.x (MySQL Workbench)**, **XAMPP**, and **MariaDB 10.4+** — along with this unified guide explaining how the database works, how data flows through the platform, and how the **Laravel REST API** and **React Frontend** connect to it.
+This branch contains the KUI Club **MySQL & MariaDB** installer (`KUI_Club_MySQL_Production.sql`) and this guide explaining how the database works and how it connects to the Laravel REST API and React frontend. The installer was successfully imported in MySQL 8.4.13; other MySQL and MariaDB versions were not tested in that run.
 
 ---
 
@@ -228,7 +228,7 @@ sequenceDiagram
 
 ## 6. SQL Revisions & Fixes Applied
 
-The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) has been audited, revised, and live-tested so it imports with **zero errors** across **MySQL 8.x (MySQL Workbench)**, **XAMPP**, and **MariaDB 10.4+**:
+The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) was imported successfully in an isolated MySQL 8.4.13 environment. Other MySQL and MariaDB versions were not tested in that run:
 
 1. **Fixed Missing Full-Text Index Column (Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
 2. **Fixed Unescaped Apostrophe Syntax Error (Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
