@@ -39,4 +39,21 @@ return [
         'provider' => env('KUI_PAYMENT_PROVIDER', 'unconfigured'),
     ],
 
+    
+    'payhero' => [
+        'base_url' => env(
+            'PAYHERO_BASE_URL',
+            'https://backend.payhero.co.ke/api/v2'
+        ),
+
+        'username' => env('PAYHERO_API_USERNAME'),
+        'password' => env('PAYHERO_API_PASSWORD'),
+
+        'channel_id' => env('PAYHERO_CHANNEL_ID'),
+
+        'callback_url' => env('PAYHERO_CALLBACK_URL'),
+
+        'timeout' => 30,
+    ],
+
 ];

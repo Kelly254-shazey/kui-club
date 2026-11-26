@@ -40,8 +40,14 @@ return Application::configure(basePath: dirname(__DIR__))
                 ? $exception->errorInfo[1]
                 : null;
 
+            $correlationId = request()->header('X-Request-ID');
+
+            if (!is_string($correlationId) || trim($correlationId) === '') {
+                $correlationId = (string) \Illuminate\Support\Str::uuid();
+            }
+
             Log::withContext([
-                'correlation_id' => request()->header('X-Request-ID') ?? (string) request()->id(),
+                'correlation_id' => $correlationId,
             ]);
 
             Log::error('Unexpected database exception.', [

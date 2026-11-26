@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Events\EventController;
 use App\Http\Controllers\Api\V1\Groups\GroupController;
 use App\Http\Controllers\Api\V1\Groups\GroupMembershipController;
 use App\Http\Controllers\Api\V1\Membership\MembershipController;
+use App\Http\Controllers\Api\V1\Membership\MembershipPaymentWebhookController;
 use App\Http\Controllers\Api\V1\Moderation\ContentReportController;
 use App\Http\Controllers\Api\V1\Moderation\ModerationActionController;
 use App\Http\Controllers\Api\V1\Moderation\ModerationAppealController;
@@ -220,7 +221,11 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/checkout', [MembershipController::class, 'initiateCheckout']);
+            
         });
+        Route::post('/payments/webhook',[MembershipPaymentWebhookController::class, 'handle']
+                )->middleware('throttle:10,1')
+                ->name('membership.payments.webhook');
         Route::get('/plans', [MembershipController::class, 'plans']);
     });
 

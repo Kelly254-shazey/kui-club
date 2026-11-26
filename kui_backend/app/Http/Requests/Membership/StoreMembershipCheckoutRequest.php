@@ -25,6 +25,12 @@ class StoreMembershipCheckoutRequest extends FormRequest
                 'string',
                 'max:120',
             ],
+            'phone_number' => [
+                'required',
+                'string',
+                'max:16',
+                'regex:/^(?:\+254|254|0)?[17]\d{8}$/',
+            ],
         ];
     }
 }

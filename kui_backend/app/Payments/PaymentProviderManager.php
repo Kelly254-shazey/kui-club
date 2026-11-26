@@ -16,6 +16,8 @@ class PaymentProviderManager
         return match ($provider) {
             'mock' => app(MockPaymentProvider::class),
 
+            'payhero' => app(PayHeroPaymentProvider::class),
+
             default => throw new RuntimeException(
                 'No supported payment provider is configured.'
             ),
