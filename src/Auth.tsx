@@ -1,0 +1,172 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { ApiError } from './api/client';
+import { authApi } from './api/endpoints';
+import { useAuth } from './context/AuthContext';
+import BrandLogo from './components/BrandLogo';
+
+type AuthMode = 'login' | 'register' | 'forgot';
+
+export default function Auth({
+  onAuthenticated,
+  initialMode = 'login',
+}: {
+  onAuthenticated: (name: string) => void;
+  initialMode?: AuthMode;
+}) {
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [secondName, setSecondName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [department, setDepartment] = useState('');
+  const [departments, setDepartments] = useState<Array<{ id: number | string; name: string }>>([]);
+  const [departmentError, setDepartmentError] = useState('');
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (mode === 'register') {
+      setDepartmentError('');
+      void authApi.approvedDepartments()
+        .then((approved) => {
+          setDepartments(approved);
+          if (!approved.length) setDepartmentError('No approved departments are currently available.');
+        })
+        .catch((caught: unknown) => {
+          setDepartments([]);
+          setDepartmentError(caught instanceof ApiError ? caught.message : 'Unable to load approved departments.');
+        });
+    }
+  }, [mode]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError('');
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail || (mode !== 'forgot' && !password)) {
+      setError('Please fill in all required fields.');
+      return;
+    }
+    const universityDomains = ['@kibu.ac.ke', '@students.kibu.ac.ke', '@kibabii.ac.ke', '@students.kibabii.ac.ke'];
+    if (!universityDomains.some((domain) => normalizedEmail.endsWith(domain))) {
+      setError('Use an approved Kibabii University email address.');
+      return;
+    }
+    if (mode === 'register') {
+      if (!firstName.trim()) return setError('Enter your first name.');
+      if (!secondName.trim()) return setError('Enter your second name.');
+      if (!department) return setError('Select an approved department.');
+      if (password.length < 8) return setError('Password must be at least 8 characters.');
+      if (password !== confirm) return setError('Passwords do not match.');
+    }
+
+    setSubmitting(true);
+    try {
+      if (mode === 'login') {
+        await login(normalizedEmail, password);
+        onAuthenticated(name.trim() || normalizedEmail.split('@')[0]);
+      } else if (mode === 'register') {
+        const fullName = `${firstName.trim()} ${secondName.trim()}`;
+        await register({
+          name: fullName,
+          first_name: firstName.trim(),
+          second_name: secondName.trim(),
+          email: normalizedEmail,
+          password,
+          department,
+        });
+        onAuthenticated(fullName);
+      } else {
+        await authApi.requestPasswordReset(normalizedEmail);
+        setError('If the address is registered, password reset instructions have been sent.');
+      }
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'The request could not be completed.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="authpage">
+      <section className="authvisual">
+        <div className="authbrand"><BrandLogo className="auth-brand-logo" /><b>KUI</b></div>
+        <div className="authvisualcontent">
+          <span className="pill light">KIBABII UNIVERSITY</span>
+          <h1>Learn together.<br />Build boldly.</h1>
+          <p>A community for computing students to learn, share knowledge, build projects and collaborate.</p>
+          <div className="authfeatures">
+            <div><CheckCircle2 size={17} /> Learning resources</div>
+            <div><CheckCircle2 size={17} /> Student innovation</div>
+            <div><CheckCircle2 size={17} /> Collaboration & community</div>
+          </div>
+        </div>
+        <div className="authvisualfoot">Computing & Informatics Club · KUI</div>
+      </section>
+      <div className="authformwrap">
+        <form className="authform" onSubmit={submit}>
+          <div className="eyebrow">STUDENT COMMUNITY PORTAL</div>
+          <h2>{mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your KUI account' : 'Recover access'}</h2>
+          <p className="authsub">
+            {mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : 'Enter your university email.'}
+          </p>
+          {mode === 'register' && (
+            <>
+              <div className="auth-name-grid">
+                <label>First name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} autoComplete="given-name" /></label>
+                <label>Second name<input value={secondName} onChange={(event) => setSecondName(event.target.value)} autoComplete="family-name" /></label>
+              </div>
+              <label>Department
+                <select value={department} onChange={(event) => setDepartment(event.target.value)}>
+                  <option value="">Select approved department</option>
+                  {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              {departmentError && <div className="autherror" role="alert">{departmentError}</div>}
+            </>
+          )}
+          {mode === 'login' && (
+            <label>Display name (optional)<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label>
+          )}
+          <label>University email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@students.kibu.ac.ke" autoComplete="email" /></label>
+          {mode !== 'forgot' && (
+            <>
+              <label>Password
+                <div className="passwordinput">
+                  <input type={show ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+                  <button type="button" onClick={() => setShow((current) => !current)} aria-label="Toggle password visibility">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                </div>
+              </label>
+              {mode === 'register' && (
+                <label>Confirm password
+                  <div className="passwordinput">
+                    <input type={show ? 'text' : 'password'} value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" />
+                  </div>
+                </label>
+              )}
+            </>
+          )}
+          {error && <div className={error.includes('sent') ? 'authsuccess' : 'autherror'}>{error}</div>}
+          {mode === 'login' && <button className="authforgot" type="button" onClick={() => { setMode('forgot'); setError(''); }}>Forgot password?</button>}
+          <button className="btn primary authsubmit" type="submit" disabled={submitting}>
+            {submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : 'Send reset instructions'} <ArrowRight size={16} />
+          </button>
+          <div className="authswitch">
+            {mode === 'login' ? 'New to KUI?' : 'Already have an account?'}
+            <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
+              {mode === 'login' ? 'Create account' : 'Sign in'}
+            </button>
+          </div>
+          {mode === 'forgot' && <button className="authback" type="button" onClick={() => setMode('login')}>Back to sign in</button>}
+          <div className="authsecurity"><ShieldCheck size={15} /> JWT authentication with server-side authorization</div>
+        </form>
+      </div>
+    </div>
+  );
+}
