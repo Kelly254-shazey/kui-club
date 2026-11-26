@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Projects;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 
-use App\Http\Requests\StoreProjectCommentRequest;
-use App\Http\Requests\UpdateProjectCommentRequest;
+use App\Http\Requests\Projects\StoreProjectCommentRequest;
+use App\Http\Requests\Projects\UpdateProjectCommentRequest;
 
 use App\Models\Project;
-use App\Services\ProjectCommentService;
+use App\Services\Projects\ProjectCommentService;
 
 
 class ProjectCommentController extends Controller

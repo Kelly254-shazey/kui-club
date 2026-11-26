@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Projects;
 
 use App\Models\ContentAttachment;
 use App\Models\Project;

@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Membership;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreMembershipCheckoutRequest;
-use App\Services\MembershipService;
+use App\Http\Requests\Membership\StoreMembershipCheckoutRequest;
+use App\Services\Membership\MembershipService;
 
 class MembershipController extends Controller
 {

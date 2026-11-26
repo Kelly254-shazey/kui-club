@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Discussions;
 
-use App\Services\DiscussionService;
+use App\Services\Discussions\DiscussionService;
 use Illuminate\Http\Request;
-use App\Http\Requests\StoreDiscussionThreadRequest;
-use App\Http\Requests\StoreDiscussionPostRequest;
+use App\Http\Requests\Discussions\StoreDiscussionThreadRequest;
+use App\Http\Requests\Discussions\StoreDiscussionPostRequest;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ModerateDiscussionContentRequest;
+use App\Http\Requests\Discussions\ModerateDiscussionContentRequest;
 
 
 class DiscussionController extends Controller
@@ -91,7 +91,7 @@ class DiscussionController extends Controller
     }
 
     public function updatePost(
-        \App\Http\Requests\UpdateDiscussionPostRequest $request,
+        \App\Http\Requests\Discussions\UpdateDiscussionPostRequest $request,
         int $postId
     ) {
         $result = $this->discussionService->updatePost(

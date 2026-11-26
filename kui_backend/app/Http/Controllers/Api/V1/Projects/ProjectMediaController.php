@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Projects;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreProjectMediaRequest;
+use App\Http\Requests\Projects\StoreProjectMediaRequest;
 use App\Http\Resources\ProjectMediaResource;
 use App\Models\Project;
 use App\Models\ProjectMedia;
-use App\Services\ProjectMediaService;
+use App\Services\Projects\ProjectMediaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

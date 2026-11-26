@@ -1,15 +1,15 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Groups;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreGroupJoinRequest;
-use App\Http\Requests\ReviewGroupJoinRequest;
-use App\Http\Requests\TransferGroupLeadershipRequest;
-use App\Services\GroupService;
+use App\Http\Requests\Groups\StoreGroupJoinRequest;
+use App\Http\Requests\Groups\ReviewGroupJoinRequest;
+use App\Http\Requests\Groups\TransferGroupLeadershipRequest;
+use App\Services\Groups\GroupService;
 use Illuminate\Http\Request;
-use App\Http\Requests\RemoveGroupMemberRequest;
-use App\Http\Requests\AssignCoLeaderRequest;
+use App\Http\Requests\Groups\RemoveGroupMemberRequest;
+use App\Http\Requests\Groups\AssignCoLeaderRequest;
 
 class GroupMembershipController extends Controller
 {

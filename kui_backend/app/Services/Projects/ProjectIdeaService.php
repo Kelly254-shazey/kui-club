@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Projects;
 
 use App\Models\ContentItem;
 use App\Models\ProjectIdea;

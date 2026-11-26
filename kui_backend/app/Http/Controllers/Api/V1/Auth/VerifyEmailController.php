@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\VerifyEmailResquest;
+use App\Http\Requests\Auth\VerifyEmailResquest;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;

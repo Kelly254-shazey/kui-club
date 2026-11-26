@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Membership;
 
 use App\Models\User;
 use App\Payments\PaymentProviderManager;

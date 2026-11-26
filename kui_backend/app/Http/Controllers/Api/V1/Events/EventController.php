@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Events;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Services\EventService;
-use App\Http\Requests\EventRequest;
-use App\Http\Requests\EventUpdateRequest;
+use App\Services\Events\EventService;
+use App\Http\Requests\Events\EventRequest;
+use App\Http\Requests\Events\EventUpdateRequest;
 use App\Models\Event;
-use App\Http\Requests\EventInviteRequest;
+use App\Http\Requests\Events\EventInviteRequest;
 
 use Illuminate\Validation\ValidationException;
 

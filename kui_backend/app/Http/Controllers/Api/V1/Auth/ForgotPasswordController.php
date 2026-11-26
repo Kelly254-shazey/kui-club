@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ForgotPasswordRequest;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -85,7 +85,7 @@ class ForgotPasswordController extends Controller
 
         return response()->json([
             $genericResponse,
-            $token 
-        ],200);
+            $token,
+        ], 200);
     }
 }

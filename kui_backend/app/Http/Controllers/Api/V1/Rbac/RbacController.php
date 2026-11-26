@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Rbac;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\AssignRoleRequest;
-use App\Http\Requests\RevokeRoleRequest;
+use App\Http\Requests\Rbac\AssignRoleRequest;
+use App\Http\Requests\Rbac\RevokeRoleRequest;
 use App\Models\Permission;
 use App\Models\Role;
 use Illuminate\Database\QueryException;
@@ -12,7 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Http\Requests\CreateOverrideRequest;
+use App\Http\Requests\Rbac\CreateOverrideRequest;
 
 
 class RbacController extends Controller

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Groups;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -8,8 +8,8 @@ use RuntimeException;
 use App\Models\CodingGroup;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
-use App\Http\Requests\RemoveGroupMemberRequest;
-use App\Http\Requests\AssignCoLeaderRequest;
+use App\Http\Requests\Groups\RemoveGroupMemberRequest;
+use App\Http\Requests\Groups\AssignCoLeaderRequest;
 
 class GroupService
 {

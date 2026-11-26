@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Discussions;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;

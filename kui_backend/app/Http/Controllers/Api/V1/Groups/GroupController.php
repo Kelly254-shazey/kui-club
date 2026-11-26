@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Groups;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreCodingGroupRequest;
-use App\Services\GroupService;
-use App\Http\Requests\UpdateCodingGroupRequest;
+use App\Http\Requests\Groups\StoreCodingGroupRequest;
+use App\Services\Groups\GroupService;
+use App\Http\Requests\Groups\UpdateCodingGroupRequest;
 use Illuminate\Http\Request;
 
 

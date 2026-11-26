@@ -1,17 +1,17 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1;
+namespace App\Http\Controllers\Api\V1\Projects;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreProjectIdeaRequest;
-use App\Services\ProjectIdeaService;
+use App\Http\Requests\Projects\StoreProjectIdeaRequest;
+use App\Services\Projects\ProjectIdeaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Http\Requests\UpdateProjectIdeaRequest;
-use App\Http\Requests\StoreCollaborationRequest;
-use App\Http\Requests\ReviewCollaborationRequest;
-use App\Http\Requests\RespondToIdeaInvitationRequest;
-use App\Http\Requests\StoreIdeaInvitationRequest;
+use App\Http\Requests\Projects\UpdateProjectIdeaRequest;
+use App\Http\Requests\Projects\StoreCollaborationRequest;
+use App\Http\Requests\Projects\ReviewCollaborationRequest;
+use App\Http\Requests\Projects\RespondToIdeaInvitationRequest;
+use App\Http\Requests\Projects\StoreIdeaInvitationRequest;
 
 class ProjectIdeaController extends Controller
 {
