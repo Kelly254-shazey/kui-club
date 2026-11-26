@@ -73,6 +73,7 @@ function pageForPath(path: string): WorkspacePage {
 
 export default function App() {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="auth-loading">Loading your KUI workspace…</div>;
 
   return (
@@ -86,7 +87,7 @@ export default function App() {
       <Route path="/contact" element={<PublicSite page="contact" />} />
       <Route path="/login" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="login" />} />
       <Route path="/register" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="register" />} />
-      <Route path="/app/*" element={user ? <Workspace user={user} /> : <Navigate to="/login" replace />} />
+      <Route path="/app/*" element={user ? <Workspace user={user} /> : <Navigate to="/login" replace state={{ from: location }} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
@@ -94,7 +95,10 @@ export default function App() {
 
 function AuthRoute({ mode }: { mode: 'login' | 'register' }) {
   const navigate = useNavigate();
-  return <Auth initialMode={mode} onAuthenticated={() => navigate('/app', { replace: true })} />;
+  const location = useLocation();
+  const requestedPath = (location.state as { from?: { pathname?: unknown } } | null)?.from?.pathname;
+  const destination = typeof requestedPath === 'string' && /^\/app(?:\/|$)/.test(requestedPath) ? requestedPath : '/app';
+  return <Auth initialMode={mode} onAuthenticated={() => navigate(destination, { replace: true })} />;
 }
 
 function Workspace({ user }: { user: KuiUser }) {

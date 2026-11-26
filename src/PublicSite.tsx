@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen, CalendarDays, CheckCircle2,
-  Clock, Code2, Database, Download, FileText, GraduationCap, HardDrive, Lightbulb, Mail,
+  Clock, CloudUpload, Code2, Database, Download, FileText, GraduationCap, HardDrive, Lightbulb, Mail,
   MapPin, Menu, Plus, Search, ShieldCheck, UserRound, Users, X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -236,7 +236,11 @@ function PublicResourceCatalog() {
       </div>
     </header>
     <div className="public-resource-content">
-      <div className="public-resource-heading"><div><span className="public-eyebrow">RESOURCE LIBRARY</span><h2>Explore shared learning</h2><p>{count === undefined ? 'Published materials available to visitors.' : `${count} published resources available`}</p></div><Link to="/login">Sign in to contribute <ArrowUpRight size={14} /></Link></div>
+      <div className="public-resource-heading"><div><span className="public-eyebrow">RESOURCE LIBRARY</span><h2>Explore shared learning</h2><p>{count === undefined ? 'Published materials available to visitors.' : `${count} published resources available`}</p></div><Link to="/app/resources"><CloudUpload size={15} /> Upload a resource <ArrowUpRight size={14} /></Link></div>
+      <aside className="public-resource-contribute">
+        <div><span className="public-eyebrow">SHARE LEARNING MATERIAL</span><h3>Have notes, tutorials, or practicals to share?</h3><p>Members can upload lecture notes, past papers, journals, tutorials, practicals, video tutorials, or share an external learning link. Add a title, type, course and description so others can find it. Submissions are checked before publication.</p><small>Accepted files: PDF, DOC/DOCX, PPT/PPTX, MP4, PNG, JPG/JPEG, WEBP · Maximum 25 MB</small></div>
+        <Link to="/app/resources"><CloudUpload size={16} /> Upload learning material</Link>
+      </aside>
       <form className="public-resource-search" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(query.trim()); }}>
         <label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
         <button className="public-join" type="submit">Search</button>
@@ -244,7 +248,7 @@ function PublicResourceCatalog() {
       {actionError && <p className="public-resource-error" role="alert">{actionError}</p>}
       {error && <div className="public-empty"><BookOpen /><h2>Resources are temporarily unavailable.</h2><p>{error}</p></div>}
       {loading && <div className="public-empty"><p>Loading public resources from KUI…</p></div>}
-      {!loading && !error && items.length === 0 && <div className="public-empty"><BookOpen /><h2>No public resources found.</h2><p>Try a different search, or sign in to contribute learning material.</p></div>}
+      {!loading && !error && items.length === 0 && <div className="public-empty"><BookOpen /><h2>No public resources found.</h2><p>Try a different search, or upload learning material for review. Published uploads will appear here.</p><Link className="public-resource-empty-link" to="/app/resources"><CloudUpload size={15} /> Upload a resource</Link></div>}
       {!loading && !error && items.length > 0 && <div className="public-resource-grid">{items.map((item) => {
         const link = (() => {
           try {
@@ -252,15 +256,19 @@ function PublicResourceCatalog() {
             return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '';
           } catch { return ''; }
         })();
+        const fileSize = formatResourceSize(item.file_size);
+        const addedDate = formatResourceDate(item.created_at);
         return <article className="public-resource-card" key={item.id}>
           <div className="public-resource-card-top"><span><FileText size={17} /></span><small>{String(item.category || 'LEARNING RESOURCE')}</small><b>{String(item.status || 'Published')}</b></div>
           <h3>{String(item.title || item.name || 'Shared resource')}</h3>
           <p>{String(item.description || 'Learning material shared with the KUI community.')}</p>
           <div className="public-resource-meta">
-            {item.course && <span>{item.course}</span>}
-            {item.file_name && <span>{item.file_name}</span>}
-            {Number(item.file_size) > 0 && <span>{(Number(item.file_size) / (1024 * 1024)).toFixed(1)} MB</span>}
-            {item.author && <span>By {item.author}</span>}
+            {item.course && <span><b>Course</b>{item.course}</span>}
+            {item.file_name && <span><b>File</b>{item.file_name}</span>}
+            {item.file_type && <span><b>Format</b>{item.file_type}</span>}
+            {fileSize && <span><b>Size</b>{fileSize}</span>}
+            {item.author && <span><b>Shared by</b>{item.author}</span>}
+            {addedDate && <span><b>Added</b>{addedDate}</span>}
           </div>
           <div className="public-resource-actions">
             {item.file_name && <button className="public-resource-download" onClick={() => void download(item)}><Download size={14} />Secure download</button>}
@@ -272,6 +280,18 @@ function PublicResourceCatalog() {
       <div className="public-resource-storage-note"><Database size={16} /><p><b>How files are handled:</b> the database stores searchable metadata and storage keys; uploaded bytes stay in object storage and are served through API-authorized links.</p></div>
     </div>
   </section>;
+}
+
+function formatResourceSize(bytes?: number) {
+  if (!Number.isFinite(bytes) || !bytes || bytes < 0) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatResourceDate(value?: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function AboutPage() {
