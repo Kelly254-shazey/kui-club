@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminSettingsController;
+use App\Http\Controllers\Admin\FeatureFlagController;
 use App\Http\Controllers\Api\V1\AcademicResourceController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
@@ -8,19 +11,19 @@ use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
+use App\Http\Controllers\Api\V1\DiscussionController;
+use App\Http\Controllers\Api\V1\EventController;
+use App\Http\Controllers\Api\V1\GroupController;
+use App\Http\Controllers\Api\V1\GroupMembershipController;
+use App\Http\Controllers\Api\V1\MembershipController;
 use App\Http\Controllers\Api\V1\PreferenceController;
 use App\Http\Controllers\Api\V1\ProfileController;
 use App\Http\Controllers\Api\V1\ProjectCommentController;
 use App\Http\Controllers\Api\V1\ProjectController;
+use App\Http\Controllers\Api\V1\ProjectIdeaController;
 use App\Http\Controllers\Api\V1\ProjectMediaController;
 use App\Http\Controllers\Api\V1\RbacController;
 use App\Http\Controllers\Api\V1\ResourceCategoryController;
-use App\Http\Controllers\Api\V1\ProjectIdeaController;
-use App\Http\Controllers\Api\V1\EventController;
-use App\Http\Controllers\Api\V1\GroupController;
-use App\Http\Controllers\Api\V1\GroupMembershipController;
-use App\Http\Controllers\Api\V1\DiscussionController;
-
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -99,22 +102,22 @@ Route::prefix('v1')->group(function () {
             Route::put('/{id}', [ProjectController::class, 'update'])
                 ->whereNumber('id');
             Route::delete('/{id}', [ProjectController::class, 'destroy']);
-            Route::post('/{id}/publish',[ProjectController::class, 'publish']);
+            Route::post('/{id}/publish', [ProjectController::class, 'publish']);
 
-            //media routes
+            // media routes
             Route::post('/{projectId}/media', [ProjectMediaController::class, 'store']);
             Route::get('/{projectId}/media', [ProjectMediaController::class, 'index']);
             Route::delete('/{projectId}/media/{mediaId}', [ProjectMediaController::class, 'destroy']);
 
-            //comment routes
+            // comment routes
             Route::post('/{projectId}/comments', [ProjectCommentController::class, 'store']);
-            Route::get('/{projectId}/comments',[ProjectCommentController::class, 'index']);
-            Route::put('/{projectId}/comments/{commentId}',[ProjectCommentController::class, 'update']);
-            Route::delete('/{projectId}/comments/{commentId}',[ProjectCommentController::class, 'destroy']);
-            Route::post('/{id}/ratings',[ProjectController::class, 'rate']);
+            Route::get('/{projectId}/comments', [ProjectCommentController::class, 'index']);
+            Route::put('/{projectId}/comments/{commentId}', [ProjectCommentController::class, 'update']);
+            Route::delete('/{projectId}/comments/{commentId}', [ProjectCommentController::class, 'destroy']);
+            Route::post('/{id}/ratings', [ProjectController::class, 'rate']);
         });
 
-        Route::get('/{id}/ratings',[ProjectController::class, 'ratings']);
+        Route::get('/{id}/ratings', [ProjectController::class, 'ratings']);
 
     });
 
@@ -122,76 +125,74 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/', [ProjectIdeaController::class, 'store']);
-            Route::post('/{id}/publish', [ProjectIdeaController::class,'publish'])->whereNumber('id'); 
-            Route::put('/{id}', [ProjectIdeaController::class,'update'])->whereNumber('id');
-            Route::delete('/{id}', [ProjectIdeaController::class,'destroy'])->whereNumber('id');
-            Route::post('/{id}/request-collaboration', [ProjectIdeaController::class,'requestCollaboration'
+            Route::post('/{id}/publish', [ProjectIdeaController::class, 'publish'])->whereNumber('id');
+            Route::put('/{id}', [ProjectIdeaController::class, 'update'])->whereNumber('id');
+            Route::delete('/{id}', [ProjectIdeaController::class, 'destroy'])->whereNumber('id');
+            Route::post('/{id}/request-collaboration', [ProjectIdeaController::class, 'requestCollaboration',
             ])->whereNumber('id')->middleware('permission:collaboration.request');
-            Route::put('/collaboration-requests/{id}', [ProjectIdeaController::class,'reviewCollaborationRequest'])->whereNumber('id');
+            Route::put('/collaboration-requests/{id}', [ProjectIdeaController::class, 'reviewCollaborationRequest'])->whereNumber('id');
             Route::get('/collaboration-requests', [ProjectIdeaController::class, 'myCollaborationRequests']);
-            Route::get('/{id}/collaboration-requests', [ProjectIdeaController::class,'incomingCollaborationRequests'
+            Route::get('/{id}/collaboration-requests', [ProjectIdeaController::class, 'incomingCollaborationRequests',
             ])->whereNumber('id');
-            Route::put('/invitations/{id}/respond', [ProjectIdeaController::class,'respondToInvitation'
+            Route::put('/invitations/{id}/respond', [ProjectIdeaController::class, 'respondToInvitation',
             ])->whereNumber('id');
-            Route::post('/{id}/invitations/send',[ProjectIdeaController::class, 'sendInvitation']);
+            Route::post('/{id}/invitations/send', [ProjectIdeaController::class, 'sendInvitation']);
         });
-
 
         Route::get('/', [ProjectIdeaController::class, 'index']);
         Route::get('/{id}', [ProjectIdeaController::class, 'show'])
             ->whereNumber('id');
-            
+
     });
 
     Route::prefix('events')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
-            Route::post('/{eventId}/register',[EventController::class, 'register']);
+            Route::post('/{eventId}/register', [EventController::class, 'register']);
             Route::post('/', [EventController::class, 'store']);
-            Route::patch('/{eventId}/publish', [EventController::class,'publish']);
+            Route::patch('/{eventId}/publish', [EventController::class, 'publish']);
 
-            //cancel event 
-            Route::patch('/{eventId}/cancel', [EventController::class,'cancel']);
-            //update event
-            Route::put('/{eventId}', [EventController::class,'update']);
+            // cancel event
+            Route::patch('/{eventId}/cancel', [EventController::class, 'cancel']);
+            // update event
+            Route::put('/{eventId}', [EventController::class, 'update']);
 
-            //Cancel event registration
-            Route::patch('/{registrationId}/cancel-registrations', [EventController::class,'cancelRegistration']);
+            // Cancel event registration
+            Route::patch('/{registrationId}/cancel-registrations', [EventController::class, 'cancelRegistration']);
             Route::post('/{eventId}/invitations', [EventController::class, 'inviteUser']);
-            Route::patch('/{invitationId}/respond',[EventController::class, 'respondToInvitation']);
-            Route::get('/my-event-invitations',[EventController::class, 'myInvitations']);
-            Route::get('/my-sent-event-invitations',[EventController::class, 'sentInvitations']);
+            Route::patch('/{invitationId}/respond', [EventController::class, 'respondToInvitation']);
+            Route::get('/my-event-invitations', [EventController::class, 'myInvitations']);
+            Route::get('/my-sent-event-invitations', [EventController::class, 'sentInvitations']);
             Route::delete('/{eventId}', [EventController::class, 'destroy']);
-        });  
+        });
 
         Route::get('/', [EventController::class, 'index']);
-        Route::get('/{eventId}', [EventController::class, 'show']);  
-     });
+        Route::get('/{eventId}', [EventController::class, 'show']);
+    });
 
     Route::prefix('groups')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
 
             Route::post('/', [GroupController::class, 'store']);
-            Route::post('/{groupId}/join-requests',[GroupMembershipController::class, 'requestToJoin']);
-            Route::patch('/join-requests/{requestId}/review',[GroupMembershipController::class, 'reviewRequest']);
-            Route::post('/{groupId}/leave',[GroupMembershipController::class, 'leaveGroup']);
-            Route::patch('/{groupId}/leadership',[GroupMembershipController::class, 'transferLeadership']);
+            Route::post('/{groupId}/join-requests', [GroupMembershipController::class, 'requestToJoin']);
+            Route::patch('/join-requests/{requestId}/review', [GroupMembershipController::class, 'reviewRequest']);
+            Route::post('/{groupId}/leave', [GroupMembershipController::class, 'leaveGroup']);
+            Route::patch('/{groupId}/leadership', [GroupMembershipController::class, 'transferLeadership']);
             Route::put('/{groupId}', [GroupController::class, 'update']);
-            Route::get('/{groupId}/join-requests',[GroupMembershipController::class, 'pendingRequests']);
-            Route::get('/{groupId}/members',[GroupController::class, 'members']);
+            Route::get('/{groupId}/join-requests', [GroupMembershipController::class, 'pendingRequests']);
+            Route::get('/{groupId}/members', [GroupController::class, 'members']);
 
-            Route::delete('/{groupId}/members',[GroupMembershipController::class, 'removeMember']);
-            Route::patch('/{groupId}/co-leader',[GroupMembershipController::class, 'assignCoLeader']);
-
+            Route::delete('/{groupId}/members', [GroupMembershipController::class, 'removeMember']);
+            Route::patch('/{groupId}/co-leader', [GroupMembershipController::class, 'assignCoLeader']);
 
         });
         Route::get('/', [GroupController::class, 'index']);
         Route::get('/{groupId}', [GroupController::class, 'show']);
     });
 
-    Route::middleware('auth:sanctum')->group(function () {
-        Route::prefix('discussions')->group(function () {
+    Route::prefix('discussions')->group(function () {
+        Route::middleware('auth:sanctum')->group(function () {
 
             // General forum
             Route::get('/forum', [DiscussionController::class, 'forumThreads']);
@@ -206,12 +207,39 @@ Route::prefix('v1')->group(function () {
             Route::get('/threads/{threadId}/posts', [DiscussionController::class, 'threadPosts']);
 
             Route::post('/threads/{threadId}/posts', [DiscussionController::class, 'storePost']);
-            Route::patch('/posts/{postId}', [DiscussionController::class,'updatePost']);
-            Route::post('/content/{contentId}/moderate', [DiscussionController::class,'moderateContent']);
+            Route::patch('/posts/{postId}', [DiscussionController::class, 'updatePost']);
+            Route::post('/content/{contentId}/moderate', [DiscussionController::class, 'moderateContent']);
         });
     });
 
+    Route::prefix('membership')->group(function () {
 
-        
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/checkout', [MembershipController::class, 'initiateCheckout']);
+        });
+        Route::get('/plans', [MembershipController::class, 'plans']);
+    });
+
+    Route::prefix('admin')->group(function () {
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::get('/dashboard', [AdminDashboardController::class, 'index'])
+                ->middleware('permission:users.manage');
+
+            Route::middleware('permission:settings.manage')->group(function () {
+                Route::get('/settings', [AdminSettingsController::class, 'index']);
+                Route::get('/settings/{key}', [AdminSettingsController::class, 'show'])
+                    ->where('key', '[A-Za-z0-9_.-]+');
+                Route::put('/settings/{key}', [AdminSettingsController::class, 'update'])
+                    ->where('key', '[A-Za-z0-9_.-]+');
+
+                Route::get('/feature-flags', [FeatureFlagController::class, 'index']);
+                Route::get('/feature-flags/{key}', [FeatureFlagController::class, 'show'])
+                    ->where('key', '[A-Za-z0-9_.-]+');
+                Route::put('/feature-flags/{key}', [FeatureFlagController::class, 'update'])
+                    ->where('key', '[A-Za-z0-9_.-]+');
+            });
+        });
+
+    });
 
 });
