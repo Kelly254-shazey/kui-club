@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+
+use App\Http\Requests\StoreProjectCommentRequest;
+use App\Http\Requests\UpdateProjectCommentRequest;
+
+use App\Models\Project;
+use App\Services\ProjectCommentService;
+
+
+class ProjectCommentController extends Controller
+{
+    //get project comments
+    public function index(
+        int $projectId,
+        ProjectCommentService $service
+    ): JsonResponse {
+        $comments = $service->getProjectComments($projectId);
+
+        return response()->json([
+            'data' => $comments->map(function ($comment) {
+                return [
+                    'comment_id' => $comment->content_id,
+                    'body' => $comment->contentItem?->deleted_at
+                        ? 'This comment was deleted.'
+                        : $comment->body,
+                    'created_at' => $comment->contentItem?->created_at,
+                    'commenter' => $comment->contentItem?->deleted_at
+                        ? 'Deleted user'
+                        : $comment->contentItem->owner->first_name,
+                    'replies' => $comment->replies->map(function ($reply) {
+                        return [
+                            'comment_id' => $reply->content_id,
+                            'parent_comment_id' => $reply->parent_comment_id,
+                            'body' => $reply->body,
+                            'created_at' => $reply->contentItem?->created_at,
+                            'commenter' => $reply->contentItem?->owner?->display_name,
+                        ];
+                    }),
+                ];
+            }),
+        ]);
+    }
+
+    public function store(
+        StoreProjectCommentRequest $request,
+        int $projectId,
+        ProjectCommentService $service
+    ): JsonResponse {
+        // Find the project or return 404.
+        $project = Project::findOrFail($projectId);
+
+        // Create and publish the comment through the service.
+        $comment = $service->create(
+            $request->user(),
+            $project,
+            $request->validated()
+        );
+
+        return response()->json([
+            'message' => 'Comment added successfully.',
+            'data' => [
+                'comment_id' => $comment->content_id,
+                'project_id' => $comment->project_id,
+                'parent_comment_id' => $comment->parent_comment_id,
+                'body' => $comment->body,
+                'created_at' => $comment->contentItem?->created_at?->toISOString(),
+            ],
+        ], 201);
+    }
+
+    public function update(
+    UpdateProjectCommentRequest $request,
+    int $projectId,
+    int $commentId,
+    ProjectCommentService $service
+    ): JsonResponse {
+        $comment = $service->update(
+            $request->user(),
+            $projectId,
+            $commentId,
+            $request->validated()['body']
+        );
+
+        return response()->json([
+            'message' => 'Comment updated successfully.',
+            'data' => [
+                'comment_id' => $comment->content_id,
+                'body' => $comment->body,
+                'edited_at' => $comment->edited_at,
+            ],
+        ]);
+    }
+
+    public function destroy(
+    Request $request,
+    int $projectId,
+    int $commentId,
+    ProjectCommentService $service
+    ): JsonResponse {
+        $service->delete(
+            $request->user(),
+            $projectId,
+            $commentId
+        );
+
+        return response()->json([
+            'message' => 'Comment deleted successfully.',
+        ]);
+    }
+}

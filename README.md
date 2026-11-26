@@ -1,6 +1,6 @@
 # KUI Club Platform — Database Architecture & System Flow Guide
 
-This guide documents the KUI Club platform and its database flows. The repository keeps the projects on separate branches: [database](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql) for the MySQL installer, [backend](https://github.com/Kelly254-shazey/kui-club/tree/backend/kui_backend) for the Laravel API, and [frontend](https://github.com/Kelly254-shazey/kui-club/tree/frontend) for the React app.
+This guide documents the KUI Club platform and its database flows. The repository root contains the Laravel API in [`backend/`](./backend/) and the MySQL installer in [`database/`](./database/KUI_Club_MySQL_Production.sql). The React frontend remains on the [frontend branch](https://github.com/Kelly254-shazey/kui-club/tree/frontend).
 
 ---
 
@@ -10,7 +10,7 @@ The KUI Club platform is an academic and community portal for university student
 
 1. **React Frontend (Browser SPA):** Displays pages, forms, and dashboards to students and admins. It communicates **only** with the Laravel API using HTTPS JSON requests. **It never connects directly to MySQL.**
 2. **Laravel REST API & Queue Workers (Backend):** Authenticates users, checks permissions, validates input, queries database read views (`v_*`), calls stored procedures (`sp_*`) for business state transitions, verifies payment webhooks, and processes background tasks (emails, SMS, file malware scans).
-3. **MySQL / MariaDB Database:** The installer is maintained on the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql). It stores data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains an audit trail, and runs multi-step workflows inside transactions.
+3. **MySQL / MariaDB Database:** The installer is in [`database/KUI_Club_MySQL_Production.sql`](./database/KUI_Club_MySQL_Production.sql). It stores data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains an audit trail, and runs multi-step workflows inside transactions.
 
 ```mermaid
 flowchart TD
@@ -228,7 +228,7 @@ sequenceDiagram
 
 ## 6. SQL Revisions & Fixes Applied
 
-The installer on the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql) was imported successfully in an isolated MySQL 8.4.13 environment. Other MySQL and MariaDB versions were not tested in that run.
+The installer in [`database/KUI_Club_MySQL_Production.sql`](./database/KUI_Club_MySQL_Production.sql) was imported successfully in an isolated MySQL 8.4.13 environment. Other MySQL and MariaDB versions were not tested in that run.
 
 1. **Fixed Missing Full-Text Index Column (Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
 2. **Fixed Unescaped Apostrophe Syntax Error (Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
@@ -243,23 +243,23 @@ The installer on the [database branch](https://github.com/Kelly254-shazey/kui-cl
 
 ## 7. Quick Installation (MySQL Workbench, XAMPP & MariaDB)
 
-Download the installer from the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql), or check out that branch before using the commands below.
+Use the installer at `database/KUI_Club_MySQL_Production.sql` with the commands below.
 
 ### Option A: XAMPP / MariaDB / MySQL Command Line (Recommended)
 ```bash
 # Standard MySQL / MariaDB CLI
-mysql -u root -p < KUI_Club_MySQL_Production.sql
+mysql -u root -p < database/KUI_Club_MySQL_Production.sql
 
 # XAMPP on Windows (Command Prompt / PowerShell)
-"C:\xampp\mysql\bin\mysql.exe" -u root < "KUI_Club_MySQL_Production.sql"
+"C:\xampp\mysql\bin\mysql.exe" -u root < "database\KUI_Club_MySQL_Production.sql"
 ```
 
 ### Option B: MySQL Workbench
 1. Open **MySQL Workbench** and connect to your server.
 2. Go to **Server -> Data Import**.
-3. Select **Import from Self-Contained File** and browse to `KUI_Club_MySQL_Production.sql`.
+3. Select **Import from Self-Contained File** and browse to `database/KUI_Club_MySQL_Production.sql`.
 4. Click **Start Import** (the script automatically creates and selects `kui_club`).
 
 ### Option C: XAMPP phpMyAdmin
 1. Open `http://localhost/phpmyadmin`.
-2. Click the **Import** tab at the top, choose `KUI_Club_MySQL_Production.sql`, and click **Import** (if `KUI_Club_MySQL_Production.sql` exceeds phpMyAdmin's upload limit or timeout, use the XAMPP CLI command in Option A which finishes in ~3 seconds).
+2. Click the **Import** tab at the top, choose `database/KUI_Club_MySQL_Production.sql`, and click **Import** (if the file exceeds phpMyAdmin's upload limit or timeout, use the XAMPP CLI command in Option A).
