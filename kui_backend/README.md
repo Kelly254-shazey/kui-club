@@ -1,6 +1,6 @@
 # KUI Club Platform — Database Architecture & System Flow Guide
 
-This repository contains the complete, production-ready **MySQL & MariaDB** database (`KUI_Club_MySQL_Production.sql`) — verified across **MySQL 8.x (MySQL Workbench)**, **XAMPP**, and **MariaDB 10.4+** — along with this unified guide explaining how the database works, how data flows through the platform, and how the **Laravel REST API** and **React Frontend** connect to it.
+The KUI Club Laravel REST API is maintained in this backend. The MySQL installer is maintained separately on the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql). This guide explains how the database, backend, and React frontend work together.
 
 ---
 
@@ -10,7 +10,7 @@ The KUI Club platform is an academic and community portal for university student
 
 1. **React Frontend (Browser SPA):** Displays pages, forms, and dashboards to students and admins. It communicates **only** with the Laravel API using HTTPS JSON requests. **It never connects directly to MySQL.**
 2. **Laravel REST API & Queue Workers (Backend):** Authenticates users, checks permissions, validates input, queries database read views (`v_*`), calls stored procedures (`sp_*`) for business state transitions, verifies payment webhooks, and processes background tasks (emails, SMS, file malware scans).
-3. **MySQL / MariaDB Database (`KUI_Club_MySQL_Production.sql`):** Stores all data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains a tamper-proof audit trail, and runs multi-step workflows safely inside transactions.
+3. **MySQL / MariaDB Database:** The schema installer is maintained on the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql). It stores data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains an audit trail, and runs multi-step workflows inside transactions.
 
 ```mermaid
 flowchart TD
@@ -228,7 +228,7 @@ sequenceDiagram
 
 ## 6. SQL Revisions & Fixes Applied
 
-The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) has been audited, revised, and live-tested so it imports with **zero errors** across **MySQL 8.x (MySQL Workbench)**, **XAMPP**, and **MariaDB 10.4+**:
+The installer on the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql) was imported successfully in an isolated MySQL 8.4.13 environment. Other MySQL and MariaDB versions were not tested in that run.
 
 1. **Fixed Missing Full-Text Index Column (Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
 2. **Fixed Unescaped Apostrophe Syntax Error (Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
@@ -242,6 +242,8 @@ The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) h
 ---
 
 ## 7. Quick Installation (MySQL Workbench, XAMPP & MariaDB)
+
+Download the installer from the [database branch](https://github.com/Kelly254-shazey/kui-club/blob/database/KUI_Club_MySQL_Production.sql), or check out that branch before using the commands below.
 
 ### Option A: XAMPP / MariaDB / MySQL Command Line (Recommended)
 ```bash
