@@ -543,7 +543,7 @@ CREATE TABLE project_ratings (
   score TINYINT UNSIGNED NOT NULL,
   feedback VARCHAR(2000) NULL,
   rating_status VARCHAR(16) NOT NULL DEFAULT 'active',
-  active_project_id BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN rating_status = 'active' THEN project_id ELSE NULL END) STORED,
+  active_project_id BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN rating_status = 'active' THEN project_id ELSE NULL END) VIRTUAL,
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   PRIMARY KEY (rating_id),
@@ -982,6 +982,7 @@ CREATE TABLE membership_plans (
   membership_plan_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   plan_code VARCHAR(50) NOT NULL,
   plan_name VARCHAR(120) NOT NULL,
+  plan_category VARCHAR(20) NOT NULL DEFAULT 'student',
   description VARCHAR(1000) NULL,
   price_amount DECIMAL(12,2) NOT NULL,
   currency CHAR(3) NOT NULL,
@@ -992,8 +993,10 @@ CREATE TABLE membership_plans (
   updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
   PRIMARY KEY (membership_plan_id),
   UNIQUE KEY uq_membership_plans_code (plan_code),
+  KEY ix_membership_plans_category (plan_category, is_active),
   CONSTRAINT chk_membership_plan_price CHECK (price_amount >= 0),
-  CONSTRAINT chk_membership_plan_duration CHECK (duration_days > 0)
+  CONSTRAINT chk_membership_plan_duration CHECK (duration_days > 0),
+  CONSTRAINT chk_membership_plan_category CHECK (plan_category IN ('student','other'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE memberships (
@@ -4674,7 +4677,21 @@ CREATE EVENT IF NOT EXISTS ev_kui_expire_announcements
         AND expires_at IS NOT NULL
         AND expires_at <= UTC_TIMESTAMP(6);
 -- =========================== END 10_scheduled_events.sql ===========================
+USE kui_club;
 
+INSERT INTO membership_plans
+  (plan_code, plan_name, plan_category, description, price_amount, currency, duration_days, is_active)
+VALUES
+  ('student_weekly',   'Student Weekly',   'student', 'Weekly membership for students',   30.00, 'KES',   7, TRUE),
+  ('student_monthly',  'Student Monthly',  'student', 'Monthly membership for students', 100.00, 'KES',  30, TRUE),
+  ('student_semester', 'Student Semester', 'student', 'Semester membership for students',300.00, 'KES', 120, TRUE),
+  ('other_weekly',     'Standard Weekly',  'other',   'Weekly membership for non-students',  50.00, 'KES',   7, TRUE),
+  ('other_monthly',    'Standard Monthly', 'other',   'Monthly membership for non-students',200.00, 'KES',  30, TRUE),
+  ('other_semester',   'Standard Semester','other',   'Semester membership for non-students',400.00,'KES', 120, TRUE);
+
+SELECT plan_category, plan_code, price_amount, currency, duration_days
+FROM membership_plans
+ORDER BY plan_category, price_amount;
 -- Restore previous session state
 SET SQL_SAFE_UPDATES=@OLD_SQL_SAFE_UPDATES;
 SET SQL_MODE=@OLD_SQL_MODE;
