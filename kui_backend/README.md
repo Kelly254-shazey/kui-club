@@ -261,3 +261,8 @@ mysql -u root -p < KUI_Club_MySQL_Production.sql
 ### Option C: XAMPP phpMyAdmin
 1. Open `http://localhost/phpmyadmin`.
 2. Click the **Import** tab at the top, choose `KUI_Club_MySQL_Production.sql`, and click **Import** (if `KUI_Club_MySQL_Production.sql` exceeds phpMyAdmin's upload limit or timeout, use the XAMPP CLI command in Option A which finishes in ~3 seconds).
+
+
+### Unimplemented
+global exception handler already translates SQLSTATE 45000 into validation/business errors, use that instead of handling it here. Also ensure database error messages aren't exposed indiscriminately in production.
+Grouping related requests, controllers and services

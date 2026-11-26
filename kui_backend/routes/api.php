@@ -1,8 +1,8 @@
 <?php
 
-use App\Http\Controllers\Admin\AdminDashboardController;
-use App\Http\Controllers\Admin\AdminSettingsController;
-use App\Http\Controllers\Admin\FeatureFlagController;
+use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
+use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
+use App\Http\Controllers\Api\V1\Admin\FeatureFlagController;
 use App\Http\Controllers\Api\V1\AcademicResourceController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
@@ -24,6 +24,14 @@ use App\Http\Controllers\Api\V1\ProjectIdeaController;
 use App\Http\Controllers\Api\V1\ProjectMediaController;
 use App\Http\Controllers\Api\V1\RbacController;
 use App\Http\Controllers\Api\V1\ResourceCategoryController;
+use App\Http\Controllers\Api\V1\Moderation\ContentReportController;
+use App\Http\Controllers\Api\V1\Moderation\ModerationQueueController;
+use App\Http\Controllers\Api\V1\Moderation\ModerationActionController;
+use App\Http\Controllers\Api\V1\Moderation\ModerationAppealController;
+
+
+
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -240,6 +248,18 @@ Route::prefix('v1')->group(function () {
             });
         });
 
+    });
+
+    Route::prefix('moderation')->group(function ()  {
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/content-reports',[ContentReportController::class, 'store']);
+            Route::get('/reports', [ModerationQueueController::class, 'index']);
+            Route::get('/reports/{reportId}', [ModerationQueueController::class, 'show']);  
+            Route::post('/actions', [ModerationActionController::class, 'store']);
+            Route::post('/appeals', [ModerationAppealController::class, 'store']);
+            Route::post('/appeals/{appealId}/decision',[ModerationAppealController::class, 'decide']);         
+        });
     });
 
 });
