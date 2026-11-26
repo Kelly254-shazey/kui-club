@@ -4,16 +4,14 @@ namespace App\Http\Controllers\Api\V1\Rbac;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rbac\AssignRoleRequest;
+use App\Http\Requests\Rbac\CreateOverrideRequest;
 use App\Http\Requests\Rbac\RevokeRoleRequest;
 use App\Models\Permission;
 use App\Models\Role;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Http\Requests\Rbac\CreateOverrideRequest;
-
 
 class RbacController extends Controller
 {
@@ -90,26 +88,19 @@ class RbacController extends Controller
 
         $assignedBy = $request->user()->user_id;
 
-        try {
-            DB::statement(
-                'CALL sp_assign_user_role(?, ?, ?, ?)',
-                [
-                    $validated['user_id'],
-                    $validated['role_key'],
-                    $assignedBy,
-                    $validated['expires_at'] ?? null,
-                ]
-            );
+        DB::statement(
+            'CALL sp_assign_user_role(?, ?, ?, ?)',
+            [
+                $validated['user_id'],
+                $validated['role_key'],
+                $assignedBy,
+                $validated['expires_at'] ?? null,
+            ]
+        );
 
-            return response()->json([
-                'message' => 'Role assigned successfully.',
-            ], 201);
-
-        } catch (QueryException $exception) {
-            return response()->json([
-                'message' => 'Role assignment failed. Check your permissions and the assignment rules.',
-            ], 422);
-        }
+        return response()->json([
+            'message' => 'Role assigned successfully.',
+        ], 201);
     }
 
     public function revokeRole(RevokeRoleRequest $request): JsonResponse
@@ -118,25 +109,18 @@ class RbacController extends Controller
 
         $revokedBy = $request->user()->user_id;
 
-        try {
-            DB::statement(
-                'CALL sp_revoke_user_role(?, ?, ?)',
-                [
-                    $validated['user_role_id'],
-                    $revokedBy,
-                    $validated['reason'],
-                ]
-            );
+        DB::statement(
+            'CALL sp_revoke_user_role(?, ?, ?)',
+            [
+                $validated['user_role_id'],
+                $revokedBy,
+                $validated['reason'],
+            ]
+        );
 
-            return response()->json([
-                'message' => 'Role revoked successfully.',
-            ]);
-
-        } catch (QueryException $exception) {
-            return response()->json([
-                'message' => 'Role revocation failed. Check your permissions and the revocation rules.',
-            ], 422);
-        }
+        return response()->json([
+            'message' => 'Role revoked successfully.',
+        ]);
     }
 
     public function createOverride(CreateOverrideRequest $request): JsonResponse
@@ -205,7 +189,7 @@ class RbacController extends Controller
     public function userOverrides(Request $request, int $userId): JsonResponse
     {
         // Only privileged administrators can view permission overrides.
-        if (!$request->user()->hasPermission('rbac.assign_privileged')) {
+        if (! $request->user()->hasPermission('rbac.assign_privileged')) {
             abort(403, 'You are not authorized to view permission overrides.');
         }
 
@@ -241,7 +225,7 @@ class RbacController extends Controller
     {
         $actor = $request->user();
 
-        if (!$actor->hasPermission('rbac.assign_privileged')) {
+        if (! $actor->hasPermission('rbac.assign_privileged')) {
             abort(403, 'You are not authorized to revoke permission overrides.');
         }
 
@@ -266,7 +250,7 @@ class RbacController extends Controller
                     ->lockForUpdate()
                     ->first();
 
-                if (!$override) {
+                if (! $override) {
                     return 'not_found';
                 }
 
