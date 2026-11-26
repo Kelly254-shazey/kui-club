@@ -1,0 +1,5 @@
+KUI CLUB - SAMPLE ACADEMIC RESOURCE
+
+Title: Introduction to Computer Networks
+Course: Computer Networks
+Purpose: Testing the KUI academic resource download endpoint.
