@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'kui_payment' => [
+        'provider' => env('KUI_PAYMENT_PROVIDER', 'unconfigured'),
+    ],
+
 ];
