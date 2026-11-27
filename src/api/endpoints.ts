@@ -33,6 +33,9 @@ export interface ApiRecord {
   [key: string]: unknown;
 }
 
+
+
+
 export type CollectionResponse<T> = T[] | { results: T[]; count?: number; next?: string | null };
 
 export interface ResourceRecord extends ApiRecord {
