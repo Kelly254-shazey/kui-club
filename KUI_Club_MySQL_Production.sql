@@ -1,23 +1,12 @@
--- ============================================================================
--- KUI CLUB PLATFORM — SINGLE-FILE MYSQL & MARIADB INSTALLER
--- Compatible with MySQL 8.x (MySQL Workbench), XAMPP, and MariaDB 10.4+.
--- Run once on a clean schema using a persistent deployment/definer account.
--- Review README.md first for system flows, architecture, and production setup.
--- ============================================================================
-
-
--- ========================== BEGIN 00_database.sql ==========================
--- KUI Club Website Platform - MySQL production schema
--- Target: MySQL 8.4 LTS, InnoDB, utf8mb4, UTC timestamps.
+-- KUI Club Platform MySQL installer for MySQL 8.4 LTS.
 -- Run with an administrative deployment account. Do not expose this account to the application.
 
--- Disable foreign key checks, unique checks, and safe updates for seamless import
 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0;
 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0;
 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO';
 SET @OLD_SQL_SAFE_UPDATES=@@SQL_SAFE_UPDATES, SQL_SAFE_UPDATES=0;
 
--- Drop and recreate kui_club so every import starts clean with zero "already exists" errors
+-- Import replaces the existing schema and all its data.
 DROP DATABASE IF EXISTS kui_club;
 CREATE DATABASE kui_club
   CHARACTER SET utf8mb4
@@ -36,12 +25,9 @@ CREATE TABLE IF NOT EXISTS schema_versions (
   PRIMARY KEY (version_id),
   UNIQUE KEY uq_schema_versions_name (version_name)
 ) ENGINE=InnoDB;
--- =========================== END 00_database.sql ===========================
 
--- ========================== BEGIN 01_identity_access.sql ==========================
 USE kui_club;
 
--- DEPARTMENTS AND STUDENT ELIGIBILITY
 CREATE TABLE departments (
   department_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   department_code VARCHAR(30) NOT NULL,
@@ -301,12 +287,9 @@ CREATE TABLE feature_flags (
   CONSTRAINT fk_feature_flags_updated_by FOREIGN KEY (updated_by) REFERENCES users(user_id) ON DELETE SET NULL,
   CONSTRAINT chk_feature_rollout CHECK (rollout_percent BETWEEN 0 AND 100)
 ) ENGINE=InnoDB;
--- =========================== END 01_identity_access.sql ===========================
 
--- ========================== BEGIN 02_content_learning_projects.sql ==========================
 USE kui_club;
 
--- One common content identity and lifecycle record; subtype tables hold domain-specific columns.
 CREATE TABLE content_items (
   content_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   owner_id BIGINT UNSIGNED NOT NULL,
@@ -351,7 +334,6 @@ CREATE TABLE content_tags (
   CONSTRAINT fk_content_tags_actor FOREIGN KEY (tagged_by) REFERENCES users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
--- File bytes live in private object storage. This table stores metadata and object keys only.
 CREATE TABLE content_attachments (
   attachment_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   content_id BIGINT UNSIGNED NOT NULL,
@@ -554,9 +536,7 @@ CREATE TABLE project_ratings (
   CONSTRAINT chk_project_rating_score CHECK (score BETWEEN 1 AND 5),
   CONSTRAINT chk_project_rating_status CHECK (rating_status IN ('active','hidden','withdrawn'))
 ) ENGINE=InnoDB;
--- =========================== END 02_content_learning_projects.sql ===========================
 
--- ========================== BEGIN 03_collaboration_community.sql ==========================
 USE kui_club;
 
 CREATE TABLE skills (
@@ -707,7 +687,6 @@ CREATE TABLE answers (
   CONSTRAINT fk_answers_question FOREIGN KEY (question_id) REFERENCES questions(content_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- A comment targets exactly one question or answer (enforced by CHECK).
 CREATE TABLE discussion_comments (
   content_id BIGINT UNSIGNED NOT NULL,
   question_id BIGINT UNSIGNED NULL,
@@ -854,9 +833,7 @@ ALTER TABLE questions
   ADD CONSTRAINT fk_questions_accepted_answer
   FOREIGN KEY (accepted_answer_id) REFERENCES answers(content_id) ON DELETE SET NULL,
   ADD FULLTEXT KEY ft_questions (question_title, question_body);
--- =========================== END 03_collaboration_community.sql ===========================
 
--- ========================== BEGIN 04_events_membership_payments.sql ==========================
 USE kui_club;
 
 CREATE TABLE events (
@@ -1096,9 +1073,7 @@ CREATE TABLE payment_refunds (
   CONSTRAINT chk_payment_refund_amount CHECK (amount > 0),
   CONSTRAINT chk_payment_refund_status CHECK (status IN ('requested','processing','succeeded','failed','cancelled'))
 ) ENGINE=InnoDB;
--- =========================== END 04_events_membership_payments.sql ===========================
 
--- ========================== BEGIN 05_notifications_moderation_audit.sql ==========================
 USE kui_club;
 
 CREATE TABLE notifications (
@@ -1222,7 +1197,6 @@ CREATE TABLE moderation_appeals (
   CONSTRAINT chk_moderation_appeal_status CHECK (status IN ('submitted','under_review','upheld','overturned','withdrawn'))
 ) ENGINE=InnoDB;
 
--- Append-only audit trail. Actor is populated by the API connection using SET @kui_actor_user_id.
 CREATE TABLE audit_logs (
   audit_log_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   actor_user_id BIGINT UNSIGNED NULL,
@@ -1294,12 +1268,9 @@ CREATE TABLE security_events (
   CONSTRAINT fk_security_events_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
   CONSTRAINT chk_security_event_outcome CHECK (outcome IN ('success','failure','blocked','challenged'))
 ) ENGINE=InnoDB;
--- =========================== END 05_notifications_moderation_audit.sql ===========================
 
--- ========================== BEGIN 06_views.sql ==========================
 USE kui_club;
 
--- SECURITY INVOKER is intentional: the querying account must have appropriate base-table privileges.
 CREATE OR REPLACE SQL SECURITY INVOKER VIEW v_user_effective_permissions AS
 SELECT DISTINCT granted.user_id, granted.permission_id, p.permission_key
 FROM (
@@ -1594,7 +1565,6 @@ SELECT
   (SELECT COUNT(*) FROM payment_transactions WHERE status IN ('initiated','pending')) AS pending_payments,
   (SELECT COUNT(*) FROM notification_deliveries WHERE status = 'failed') AS failed_notification_deliveries;
 
--- Authentication and directory projections; keep these views restricted to the application service account.
 CREATE OR REPLACE SQL SECURITY INVOKER VIEW v_user_auth_lookup AS
 SELECT user_id, email, password_hash, account_status, email_verified_at,
        suspended_at, deactivated_at
@@ -1681,13 +1651,10 @@ CREATE OR REPLACE SQL SECURITY INVOKER VIEW v_audit_log_admin AS
 SELECT audit_log_id, actor_user_id, action_key, entity_type, entity_id,
        before_data, after_data, request_id, ip_address, created_at
 FROM audit_logs;
--- =========================== END 06_views.sql ===========================
 
--- ========================== BEGIN 07_triggers.sql ==========================
 USE kui_club;
 DELIMITER $$
 
--- Normalize canonical identifiers before constraints and unique indexes are evaluated.
 CREATE TRIGGER bi_users_normalize
 BEFORE INSERT ON users
 FOR EACH ROW
@@ -1750,7 +1717,6 @@ BEGIN
   END IF;
 END$$
 
--- Subtype guardrails: every subtype must point to the matching content_items.content_type.
 CREATE TRIGGER bi_academic_resources_type
 BEFORE INSERT ON academic_resources
 FOR EACH ROW
@@ -1874,7 +1840,6 @@ BEGIN
   END IF;
 END$$
 
--- Privileged state changes are performed through the routines in 08_business_logic.sql.
 CREATE TRIGGER bi_memberships_guard_activation
 BEFORE INSERT ON memberships
 FOR EACH ROW
@@ -2386,9 +2351,7 @@ BEGIN
 END$$
 
 DELIMITER ;
--- =========================== END 07_triggers.sql ===========================
 
--- ========================== BEGIN 08_business_logic.sql ==========================
 USE kui_club;
 DELIMITER $$
 
@@ -2681,7 +2644,6 @@ BEGIN
   COMMIT;
 END$$
 
--- Submit a group join request. Membership is created only after leader approval.
 CREATE PROCEDURE sp_request_group_join(
   IN p_group_id BIGINT UNSIGNED,
   IN p_requester_id BIGINT UNSIGNED,
@@ -2980,7 +2942,6 @@ BEGIN
   SELECT 'cancelled' AS registration_status;
 END$$
 
--- Project idea collaboration: a request is not membership until the owner accepts it.
 CREATE PROCEDURE sp_request_idea_collaboration(
   IN p_idea_id BIGINT UNSIGNED,
   IN p_requester_id BIGINT UNSIGNED,
@@ -3563,9 +3524,7 @@ BEGIN
 END$$
 
 DELIMITER ;
--- =========================== END 08_business_logic.sql ===========================
 
--- ========================== BEGIN 08b_extended_workflows.sql ==========================
 USE kui_club;
 DELIMITER $$
 
@@ -3660,7 +3619,6 @@ proc: BEGIN
          v_amount AS amount, v_currency AS currency, 'created' AS result_status;
 END$$
 
--- The backend calls this after creating the checkout with the selected payment provider.
 CREATE PROCEDURE sp_record_provider_checkout(
   IN p_payment_transaction_id BIGINT UNSIGNED,
   IN p_user_id BIGINT UNSIGNED,
@@ -4060,13 +4018,10 @@ BEGIN
 END$$
 
 DELIMITER ;
--- =========================== END 08b_extended_workflows.sql ===========================
 
--- ========================== BEGIN 08c_security_workflows.sql ==========================
 USE kui_club;
 DELIMITER $$
 
--- One-time password reset. The application validates the request and supplies a strong password hash.
 -- Plaintext passwords and raw reset tokens must never be sent to or stored in this database.
 CREATE PROCEDURE sp_reset_password_with_token(
   IN p_token_hash CHAR(64),
@@ -4123,7 +4078,6 @@ BEGIN
   SELECT v_user_id AS user_id, 'password_reset' AS result_status;
 END$$
 
--- Account status changes are auditable and centrally guarded.
 -- Allowed operational states: active, suspended, deactivated. Deleted accounts are not reactivated here.
 CREATE PROCEDURE sp_set_user_account_status(
   IN p_user_id BIGINT UNSIGNED,
@@ -4273,7 +4227,7 @@ proc: BEGIN
 END$$
 
 
--- Create an invitation for private club events. Only event managers may invite participants.
+-- Only event managers may invite participants to private events.
 CREATE PROCEDURE sp_invite_user_to_event(
   IN p_event_id BIGINT UNSIGNED,
   IN p_invited_user_id BIGINT UNSIGNED,
@@ -4525,9 +4479,7 @@ proc: BEGIN
 END$$
 
 DELIMITER ;
--- =========================== END 08c_security_workflows.sql ===========================
 
--- ========================== BEGIN 09_reference_seed.sql ==========================
 USE kui_club;
 
 -- Only values explicitly established by the KUI requirements are seeded.
@@ -4577,13 +4529,11 @@ INSERT IGNORE INTO permissions(permission_key, description) VALUES
 ('payments.reconcile', 'Review and reconcile payment transactions.'),
 ('settings.manage', 'Manage system settings and feature flags.');
 
--- Super administrators receive the full permission catalogue.
 INSERT IGNORE INTO role_permissions(role_id, permission_id)
 SELECT r.role_id, p.permission_id
 FROM roles r CROSS JOIN permissions p
 WHERE r.role_key = 'super_admin';
 
--- Administrators receive all currently defined permissions. The super_admin role remains a separate elevation.
 INSERT IGNORE INTO role_permissions(role_id, permission_id)
 SELECT r.role_id, p.permission_id
 FROM roles r CROSS JOIN permissions p
@@ -4640,9 +4590,7 @@ INSERT IGNORE INTO feature_flags(feature_key, description, is_enabled, rollout_p
 
 INSERT IGNORE INTO schema_versions(version_name, checksum_sha256)
 VALUES ('1.0.0-kui-platform-mysql84', NULL);
--- =========================== END 09_reference_seed.sql ===========================
 
--- ========================== BEGIN 10_scheduled_events.sql ==========================
 USE kui_club;
 
 -- These events are created DISABLED by default. A DBA must enable event_scheduler and review policy before enabling.
@@ -4676,7 +4624,6 @@ CREATE EVENT IF NOT EXISTS ev_kui_expire_announcements
       WHERE status = 'published'
         AND expires_at IS NOT NULL
         AND expires_at <= UTC_TIMESTAMP(6);
--- =========================== END 10_scheduled_events.sql ===========================
 USE kui_club;
 
 INSERT INTO membership_plans
@@ -4692,7 +4639,6 @@ VALUES
 SELECT plan_category, plan_code, price_amount, currency, duration_days
 FROM membership_plans
 ORDER BY plan_category, price_amount;
--- Restore previous session state
 SET SQL_SAFE_UPDATES=@OLD_SQL_SAFE_UPDATES;
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
