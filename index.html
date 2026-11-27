@@ -4,10 +4,30 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>kui-club-frontend</title>
+    <meta name="theme-color" content="#071F2B" />
+    <meta
+      name="description"
+      content="KUI Informatics Club — Kibabii University's computing community. Learn, build projects, join coding nights and grow with peers."
+    />
+    <meta property="og:title" content="KUI Informatics Club · Kibabii University" />
+    <meta
+      property="og:description"
+      content="Where Kibabii's builders learn, ship and rise. Academic resources, project showcase, Q&A, coding groups and events."
+    />
+    <meta property="og:type" content="website" />
+    <title>KUI Informatics Club · Kibabii University</title>
   </head>
   <body>
+    <script>
+      // Set the theme before the first paint. `:root` carries the dark tokens,
+      // so a first visit paints dark with no flash; a stored 'light' opts out.
+      try {
+        if (localStorage.getItem('kui-theme') === 'light') {
+          document.documentElement.dataset.theme = 'light'
+        }
+      } catch (e) {}
+    </script>
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,0 +1,75 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import Account from './Account'
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+function renderRegister() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><MemoryRouter><Account mode="register" /></MemoryRouter></QueryClientProvider>)
+}
+const departments = { data: [
+  { department_id: 2, department_code: 'COM', department_name: 'Computer Science' },
+  { department_id: 3, department_code: 'BIT', department_name: 'IT' },
+  { department_id: 4, department_code: 'OTHERS', department_name: 'Others' },
+] }
+it('previews COM, BIT and other classifications without a department selector', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(departments), { status: 200 })))
+  renderRegister()
+  const user = userEvent.setup()
+  const registration = screen.getByLabelText(/Registration number/)
+  await user.type(registration, 'COM/1234/25')
+  expect(await screen.findByText('Category: Computer Science')).toBeInTheDocument()
+  await user.clear(registration); await user.type(registration, 'bit/1234/25')
+  expect(screen.getByText('Category: IT')).toBeInTheDocument()
+  await user.clear(registration); await user.type(registration, 'xyz/1234/25')
+  expect(screen.getByText('Category: Others')).toBeInTheDocument()
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+})
+it('sends registration details without trusting a client-selected department', async () => {
+  const fetcher = vi.fn().mockImplementation((url: string) => Promise.resolve(new Response(JSON.stringify(url.endsWith('/departments') ? departments : { message: 'Registration submitted' }), { status: url.endsWith('/departments') ? 200 : 201 })))
+  vi.stubGlobal('fetch', fetcher); renderRegister()
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/First name/), 'Test')
+  await user.type(screen.getByLabelText(/Last name/), 'Student')
+  await user.type(screen.getByLabelText(/Registration number/), 'xyz/1234/25')
+  await screen.findByText('Category: Others')
+  await user.type(screen.getByLabelText(/University email/), 'xyz123425@student.kibu.ac.ke')
+  await user.type(screen.getByLabelText(/^Password/), 'test-password-123')
+  await user.type(screen.getByLabelText(/Confirm password/), 'test-password-123')
+  await user.click(screen.getByRole('button', { name: 'Create account' }))
+  await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/v1/auth/register', expect.objectContaining({ method: 'POST', body: expect.not.stringContaining('department_id') })))
+  expect(await screen.findByText(/Registration submitted/)).toBeInTheDocument()
+})
+it('blocks a category that is not configured on the server', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [departments.data[0]] }), { status: 200 })))
+  renderRegister()
+  await userEvent.type(screen.getByLabelText(/Registration number/), 'xyz/1234/25')
+  expect(await screen.findByText(/category is not configured/i)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+})
+it('does not offer registration if no eligible departments are configured', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: [] }), { status: 200 })))
+  renderRegister()
+  expect(await screen.findByText(/registration is unavailable/i)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Create account' })).toBeDisabled()
+})
+it('allows submission when the optional category preview cannot load', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network unavailable')))
+  renderRegister()
+  expect(await screen.findByText(/You can still submit/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled()
+})
+it('requests a replacement verification token without exposing account status', async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'If your account needs verification, check your email for instructions.' }), { status: 200 }))
+  vi.stubGlobal('fetch', fetcher)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<QueryClientProvider client={client}><MemoryRouter><Account mode="resend" /></MemoryRouter></QueryClientProvider>)
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText(/Email/), 'test@example.invalid')
+  await user.click(screen.getByRole('button', { name: 'Resend verification' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('If your account needs verification')
+  expect(fetcher).toHaveBeenCalledWith('/api/v1/auth/resend-verification', expect.objectContaining({ method: 'POST' }))
+})

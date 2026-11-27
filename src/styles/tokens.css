@@ -1,0 +1,138 @@
+/* ============================================================
+   KUI INFORMATICS CLUB — DESIGN TOKENS
+   The brand comes from the club's own crest
+   (uploads/WhatsApp Image …jpeg), sampled by pixel frequency:
+     deep teal  #093341  ·  emerald #29DBA1  ·  gold braces ~#D9A441
+   Kibabii University's corporate colours are blended in around it:
+     royal blue #172D5E  ·  gold #E3B140 / #F5C340  ·  white
+   So: the mark keeps its own colours, the surfaces are a
+   teal⇄royal-blue mix, and the paper theme is smoke white.
+   ============================================================ */
+
+:root {
+  /* ---------- Brand ramps ---------- */
+  /* Deep teal straight off the crest, lifting toward the surface. */
+  --brand-950: #04161e;
+  --brand-900: #062029;
+  --brand-850: #072832;
+  --brand-800: #093341; /* sampled crest teal */
+  --brand-700: #0b3d4c;
+  --brand-600: #0d4859;
+  --brand-500: #105567;
+
+  /* Kibabii royal blue — the university's half of the blend. */
+  --royal-700: #172d5e;
+  --royal-600: #1c3a73;
+  --royal-500: #24488c;
+
+  /* Accent ramp — the crest emerald that carries links, focus and actions.
+     Hue never changes between themes; only lightness does. */
+  --accent-600: #0b6e53;
+  --accent-500: #29dba1; /* sampled crest emerald — the fill colour */
+  --accent-400: #3fe5b2;
+  --accent-300: #6fe9c7;
+  --accent-200: #a9f3dc;
+  --accent-100: #dffaee;
+
+  /* Solid emerald fills never change theme, so their ink is fixed too. */
+  --accent-fill: #29dba1;
+  --accent-fill-2: #17c493;
+  --accent-ink: #062a33;
+
+  /* Gold — crest braces meeting the university's official gold. */
+  --gold-500: #a8761a;
+  --gold-400: #c08f26;
+  --gold-300: #e3b140; /* Kibabii University gold */
+
+  /* ---------- Semantic (dark default) ---------- */
+  --bg: #071f2b;
+  --bg-2: #0a2634;
+  --bg-3: #0d2d3c;
+  --panel: rgba(255, 255, 255, 0.045);
+  --panel-2: rgba(255, 255, 255, 0.07);
+  --panel-solid: #0a2431;
+  --panel-solid-2: #0d2b39;
+  --panel-hover: rgba(255, 255, 255, 0.08);
+  --glass: rgba(6, 24, 32, 0.78);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.17);
+
+  --text: #eaf2f3;
+  --text-2: #a9bcc3;
+  --text-3: #8aa1aa;
+
+  /* Semantic inks. Each one sits in its own hue family, clear of the
+     emerald accent, so a status is never mistaken for a link or a button. */
+  --success: #4ade80;
+  --warning: #fb923c;
+  --danger: #ff8a8a;
+  --info: #38bdf8;
+  --purple: #c4b5fd;
+  --neutral-ink: #a9b6cc;
+
+  /* Soft, wide, low-opacity — depth without edges. */
+  --shadow-sm: 0 1px 2px rgba(2, 16, 22, 0.35), 0 6px 16px -10px rgba(2, 16, 22, 0.6);
+  --shadow: 0 2px 6px rgba(2, 16, 22, 0.3), 0 24px 48px -28px rgba(2, 16, 22, 0.8);
+  --shadow-lg: 0 4px 14px rgba(2, 16, 22, 0.3), 0 48px 90px -48px rgba(2, 16, 22, 0.9);
+  --glow: 0 8px 28px -14px rgba(41, 219, 161, 0.45);
+  --glow-soft: 0 12px 40px -22px rgba(41, 219, 161, 0.3);
+
+  --header-h: 68px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-full: 999px;
+
+  --font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --container: 1240px;
+  --container-wide: 1440px;
+
+  color-scheme: dark;
+}
+
+/* ---------- Light theme (smoke white) ---------- */
+[data-theme='light'] {
+  --bg: #f5f6f7; /* smoke white — no mint cast */
+  --bg-2: #edeff1;
+  --bg-3: #e4e7ea;
+  --panel: #ffffff;
+  --panel-2: #f8f9fa;
+  --panel-solid: #ffffff;
+  --panel-solid-2: #f4f6f7;
+  --panel-hover: #edf0f2;
+  --glass: rgba(255, 255, 255, 0.84);
+  --line: rgba(9, 51, 65, 0.12);
+  --line-strong: rgba(9, 51, 65, 0.22);
+  --text: #0b2b33;
+  --text-2: #45595f;
+  --text-3: #5a6e75;
+  --success: #166534;
+  --warning: #a83a0a;
+  --danger: #b91c1c;
+  --info: #0c6782;
+  --purple: #6d28d9;
+  --neutral-ink: #4b5b73;
+  /* The emerald is bright enough to fill a button, but text on smoke
+     white needs a deeper emerald to clear WCAG AA. */
+  --accent-600: #075c46;
+  --accent-400: #0b7a5c;
+  --accent-300: #086b50;
+  --accent-200: #b7f0dc;
+  --accent-100: #e6fbf2;
+  --gold-300: #8a5a00;
+  --gold-400: #9a6614;
+  --shadow-sm: 0 1px 2px rgba(9, 51, 65, 0.06), 0 6px 18px -12px rgba(9, 51, 65, 0.22);
+  --shadow: 0 2px 6px rgba(9, 51, 65, 0.05), 0 24px 48px -30px rgba(9, 51, 65, 0.32);
+  --shadow-lg: 0 4px 14px rgba(9, 51, 65, 0.05), 0 48px 90px -48px rgba(9, 51, 65, 0.38);
+  --glow: 0 8px 26px -14px rgba(41, 219, 161, 0.4);
+  --glow-soft: 0 12px 40px -22px rgba(41, 219, 161, 0.28);
+  color-scheme: light;
+}
