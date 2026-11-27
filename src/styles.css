@@ -480,3 +480,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @keyframes membership-plan-enter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.membership-plan{animation:none}}
 @media(max-width:520px){.public-resource-hero,.public-resource-content{padding-left:20px;padding-right:20px}.public-resource-flow{align-items:flex-start;flex-direction:column}.public-resource-flow>svg{transform:rotate(90deg)}.public-resource-search{align-items:stretch;flex-direction:column}.public-resource-search button{height:40px}}
+.project-public-hero{grid-template-columns:minmax(0,1fr);justify-items:center}
+.project-public-hero>div:first-child{width:min(100%,900px)}
+.project-public-hero .project-hero-art{display:none}
