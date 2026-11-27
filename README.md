@@ -1,3 +1,5 @@
+> **Integration warning:** This README describes the upstream architecture and includes aspirational flows that are not necessarily implemented in this package. The installer below **drops and recreates `kui_club`**; never execute it against a database server containing data you need. The combined package is not production-ready. See `../frontend/docs/API-INTEGRATION.md`, `../frontend/docs/LINUX-VPS-RELEASE.md`, and `REGISTRATION-PROVISIONING.md` for actual implementation status and safe provisioning guidance.
+
 # KUI Club Platform — Database Architecture & System Flow Guide
 
 This branch contains the KUI Club **MySQL & MariaDB** installer (`KUI_Club_MySQL_Production.sql`) and this guide explaining how the database works and how it connects to the Laravel REST API and React frontend. The installer was successfully imported in MySQL 8.4.13; other MySQL and MariaDB versions were not tested in that run.
