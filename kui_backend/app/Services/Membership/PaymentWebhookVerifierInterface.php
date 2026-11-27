@@ -13,5 +13,5 @@ interface PaymentWebhookVerifierInterface
     public function verify(
         array $payload,
         array $headers
-    ): VerifiedPaymentData;
+    ): VerifiedPaymentData|VerifiedPaymentFailureData;
 }

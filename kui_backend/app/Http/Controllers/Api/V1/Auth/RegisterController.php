@@ -79,6 +79,7 @@ class RegisterController extends Controller
                 'user_id' => $registration->user_id,
                 'account_status' => $registration->account_status,
                 'manual_approval_required' => (bool) $registration->manual_approval_required,
+                'verification_token'=> $emailVerificationToken
             ],
         ], 201);
 

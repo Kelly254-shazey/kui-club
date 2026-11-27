@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use App\Services\Membership\PaymentWebhookVerifierInterface;
 use App\Services\Membership\UnconfiguredPaymentWebhookVerifier;
+use App\Payments\PayHeroPaymentWebhookVerifier;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,7 +18,13 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(
             PaymentWebhookVerifierInterface::class,
-            UnconfiguredPaymentWebhookVerifier::class
+            function ($app) {
+                if (config('services.kui_payment.provider') === 'payhero') {
+                    return $app->make(PayHeroPaymentWebhookVerifier::class);
+                }
+
+                return $app->make(UnconfiguredPaymentWebhookVerifier::class);
+            }
         );
     }
 

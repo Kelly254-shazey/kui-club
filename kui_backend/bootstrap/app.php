@@ -1,13 +1,14 @@
 <?php
 
 use App\Exceptions\Database\DatabaseExceptionMapper;
+use App\Exceptions\ExceptionDiagnosticLogger;
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\CheckPermission;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,6 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->api(append: [
+            AssignRequestId::class,
+        ]);
+
         $middleware->alias([
             'permission' => CheckPermission::class,
         ]);
@@ -28,35 +33,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->dontReportDuplicates();
 
-        $exceptions->report(function (QueryException $exception): bool {
-            if (app(DatabaseExceptionMapper::class)->isExpectedBusinessError($exception)) {
-                return false;
-            }
+        $exceptions->report(function (Throwable $exception): bool {
+            app(ExceptionDiagnosticLogger::class)->log($exception, request());
 
-            $sqlState = is_string($exception->errorInfo[0] ?? null)
-                ? $exception->errorInfo[0]
-                : null;
-            $errorNumber = is_int($exception->errorInfo[1] ?? null)
-                ? $exception->errorInfo[1]
-                : null;
-
-            $correlationId = request()->header('X-Request-ID');
-
-            if (!is_string($correlationId) || trim($correlationId) === '') {
-                $correlationId = (string) \Illuminate\Support\Str::uuid();
-            }
-
-            Log::withContext([
-                'correlation_id' => $correlationId,
-            ]);
-
-            Log::error('Unexpected database exception.', [
-                'sqlstate' => $sqlState,
-                'mysql_error_number' => $errorNumber,
-                'exception_class' => get_class($exception),
-            ]);
-
-            return true;
+            return false;
         });
 
         $exceptions->render(function (QueryException $exception, Request $request) {

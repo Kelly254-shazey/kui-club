@@ -130,4 +130,45 @@ class PayHeroClient
 
         return $data;
     }
+
+
+/**
+ * Retrieve PayHero account transactions.
+ *
+ * This is useful for reconciliation, but the returned account
+ * ledger must not be treated as proof of an individual payment
+ * until its transaction records are reliably correlated.
+ */
+    public function getAccountTransactions(
+        int $page = 1,
+        int $per = 20
+    ): array {
+        if ($page < 1 || $per < 1) {
+            throw new \InvalidArgumentException(
+                'Page and per-page values must be positive.'
+            );
+        }
+
+        $response = $this->request()->get('/transactions', [
+            'page' => $page,
+            'per' => $per,
+        ]);
+
+        $response->throw();
+
+        $data = $response->json();
+
+        if (
+            !is_array($data) ||
+            !isset($data['transactions']) ||
+            !is_array($data['transactions'])
+        ) {
+            throw new \UnexpectedValueException(
+                'Invalid PayHero account transactions response.'
+            );
+        }
+
+        return $data;
+    }
+
 }

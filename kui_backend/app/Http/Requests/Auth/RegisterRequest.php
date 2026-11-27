@@ -64,21 +64,24 @@ class RegisterRequest extends FormRequest
                 $department = DB::table('departments')
                     ->where('department_id', $this->input('department_id'))
                     ->first();
+                
 
                 if (! $department) {
                     return;
                 }
 
+                 $departmentCode = strtolower($department->department_code);
+
                 $emailMatch = [];
 
                 if (! preg_match(
-                    '#^(com|bit)([0-9]{4})([0-9]{2})@student\.kibu\.ac\.ke$#i',
+                    "#^({$departmentCode})([0-9]{4})([0-9]{2})@student\.kibu\.ac\.ke$#i",
                     $this->input('email'),
                     $emailMatch
                 )) {
                     $validator->errors()->add(
                         'email',
-                        'Email must follow the format com...@student.kibu.ac.ke or bit...@student.kibu.ac.ke.'
+                        'Email must follow the format ' . $departmentCode .'...@student.kibu.ac.ke.'
                     );
 
                     return;
@@ -87,19 +90,17 @@ class RegisterRequest extends FormRequest
                 $registrationMatch = [];
 
                 if (! preg_match(
-                    '#^(com|bit)/([0-9]{4})/([0-9]{2})$#i',
+                    "#^({$departmentCode})/([0-9]{4})/([0-9]{2})$#i",
                     $this->input('registration_no'),
                     $registrationMatch
                 )) {
                     $validator->errors()->add(
                         'registration_no',
-                        'Registration number must follow the format com/.../... or bit/.../...'
+                        'Registration number must follow the format ' . $departmentCode . '/.../...'
                     );
 
                     return;
                 }
-
-                $departmentCode = strtolower($department->department_code);
 
                 if (
                     strtolower($emailMatch[1]) !== $departmentCode ||

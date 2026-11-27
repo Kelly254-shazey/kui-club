@@ -13,15 +13,28 @@ class PaymentWebhookHandler
         array $payload,
         array $headers
     ): array {
-        // 1. Verify callback authenticity
-        $verifiedPayment = $this->verifier->verify(
-            $payload,
-            $headers
-        );
+        $verified = $this->verifier->verify($payload, $headers);
 
-        // 2. Process only verified payment data
-        return $this->paymentService->processVerifiedPayment(
-            $verifiedPayment
+        if ($verified instanceof VerifiedPaymentData) {
+            return $this->paymentService->processVerifiedPayment(
+                $verified
+            );
+        }
+
+        if ($verified instanceof VerifiedPaymentFailureData) {
+            return $this->paymentService->processVerifiedFailure(
+                paymentTransactionId: $verified->paymentTransactionId,
+                providerName: $verified->providerName,
+                providerEventId: $verified->providerEventId,
+                providerReference: $verified->providerReference,
+                failureCode: $verified->failureCode,
+                failureMessage: $verified->failureMessage,
+                payloadSha256: $verified->payloadSha256,
+            );
+        }
+
+        throw new PaymentWebhookVerificationException(
+            'Unsupported verified payment result.'
         );
     }
 }
