@@ -344,6 +344,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .domain-inline-form{display:grid;gap:8px;padding:12px;border:1px solid var(--ws-line);border-radius:6px;background:var(--ws-bg)}
 .domain-inline-form>small{color:var(--ws-muted);font-size:9px}
 .project-preview-image{width:100%;height:155px;object-fit:cover;border-radius:5px;background:var(--ws-bg)}
+.reference-project-card,.project-public-card,.domain-record-card,.reference-event-card,.event-public-card{transition:transform 1s ease-in-out .15s,box-shadow 1s ease-in-out .15s,border-color 1s ease-in-out .15s}
+.reference-project-card:hover,.project-public-card:hover,.domain-record-card:hover,.reference-event-card:hover,.event-public-card:hover{position:relative;z-index:1;transform:scale(1.05) translateY(-5px);border-color:#93c5fd;box-shadow:0 12px 28px rgba(16,36,62,.14)}
+@media(prefers-reduced-motion:reduce){.reference-project-card,.project-public-card,.domain-record-card,.reference-event-card,.event-public-card{transition:none}}
 .project-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .project-links a{border:1px solid var(--ws-line);background:var(--ws-bg);color:#2563eb}
 .project-links>span{margin-left:auto;color:var(--ws-muted);font-size:8px}
