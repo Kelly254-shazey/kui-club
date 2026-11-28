@@ -6,10 +6,10 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandLogo from './components/BrandLogo';
-import { collections, domainAApi, recordApi, type ApiRecord, type ResourceRecord } from './api/endpoints';
+import { collections, communityApi, domainAApi, recordApi, type ApiRecord, type ResourceRecord } from './api/endpoints';
 import { ApiError, apiPost } from './api/client';
 
-type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact';
+type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact' | 'qna';
 
 const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/', label: 'Home' },
@@ -17,6 +17,7 @@ const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/resources', label: 'Resources' },
   { to: '/events', label: 'Events' },
   { to: '/projects', label: 'Projects' },
+  { to: '/qna', label: 'Q&A' },
   { to: '/membership', label: 'Membership' },
   { to: '/contact', label: 'Contact' },
 ];
@@ -64,6 +65,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
         {page === 'resources' && <PublicResourceCatalog />}
         {page === 'membership' && <MembershipPage />}
         {page === 'contact' && <ContactPage />}
+        {page === 'qna' && <PublicQna />}
         {(page === 'events' || page === 'projects') && (
           <CollectionPage page={page} items={items} error={loadError} />
         )}
@@ -347,6 +349,20 @@ function MembershipPage() {
   );
 }
 
+function PublicQna() {
+  const [items, setItems] = useState<ApiRecord[]>([]);
+  const [query, setQuery] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    void communityApi.questions.list(query, 1)
+      .then((response) => setItems(Array.isArray(response) ? response : response.results))
+      .catch((caught) => setError(caught instanceof Error ? caught.message : 'Unable to load public questions.'))
+      .finally(() => setLoading(false));
+  }, [query]);
+  return <section className="public-inner-page"><span className="public-eyebrow">ACADEMIC DISCUSSION</span><h1>Questions from the <span>KUI community.</span></h1><label className="public-resource-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search public questions" /></label>{loading ? <p>Loading questions…</p> : error ? <p role="alert">{error}</p> : items.length ? <div className="project-card-grid">{items.map((item) => <article className="project-public-card" key={item.id}><div className="project-card-body"><span>{String(item.category || 'QUESTION')}</span><h3>{String(item.title || item.name)}</h3><p>{String(item.description || item.body)}</p><small>{String(item.author || 'KUI member')}</small></div></article>)}</div> : <p>No published questions are available yet.</p>}<Link className="public-join public-join-large" to="/login">Sign in to ask or answer <ArrowRight size={16} /></Link></section>;
+}
+
 function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; items: ApiRecord[]; error: string }) {
   const labels = { events: ['UPCOMING AT KUI', 'Events & workshops', 'Get together, learn something new and make it happen.'], projects: ['MADE BY OUR COMMUNITY', 'Student projects', 'The ideas, experiments and collaborations our members bring to life.'] } as const;
   const [eyebrow, heading, intro] = labels[page];
@@ -367,7 +383,7 @@ function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; i
     { id: 'code','title':'CodeTribe','category':'Developer Tools','description':'A peer-learning project with coding challenges and collaborative spaces.','tags':['React','Node','TypeScript'] },
     { id: 'eco','title':'EcoTrack','category':'Sustainability','description':'A campus sustainability tracker for monitoring usage and encouraging greener habits.','tags':['IoT','Python','Data'] },
   ];
-  const source = items.length ? items : page === 'events' ? fallbackEvents : fallbackProjects;
+  const source = items;
   const filtered = source.filter((item) => filter.startsWith('All') || String(item.category || '').toLowerCase().includes(filter.toLowerCase().replace(/s$/,'')));
 
   if (page === 'projects') {

@@ -107,6 +107,12 @@ export const authApi = {
   me: () => apiGet<KuiUser>('/auth/me/'),
   approvedDepartments: () => apiGet<Array<{ id: number | string; name: string }>>('/auth/departments/'),
   requestPasswordReset: (email: string) => apiPost<void>('/auth/password/reset/', { email }),
+  verifyEmail: (token: string) =>
+    apiPost<void>('/auth/email/verify/', { token }),
+  resendEmailVerification: (email: string) =>
+    apiPost<void>('/auth/email/verify/resend/', { email }),
+  confirmPasswordReset: (token: string, password: string) =>
+    apiPost<void>('/auth/password/reset/confirm/', { token, password }),
 };
 
 export const collections = {
@@ -158,6 +164,61 @@ export const adminApi = {
   auditLogs: () => apiGet<CollectionResponse<ApiRecord>>('/admin/audit-logs/'),
   moderate: (reportId: string | number, decision: string) =>
     apiPost<void>(`/admin/reports/${reportId}/decision/`, { decision }),
+  reconcilePayments: () =>
+    apiPost<void>('/admin/payments/reconcile/', {}),
+};
+
+export const communityApi = {
+  questions: {
+    list: (search: string, page: number) =>
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/questions/', search, page)),
+    create: (data: { title: string; body: string; category: string; tags: string[] }) =>
+      apiPost<ApiRecord>('/questions/', data),
+    answers: (id: number | string) =>
+      apiGet<CollectionResponse<ApiRecord>>(`/questions/${id}/answers/`),
+    addAnswer: (id: number | string, body: string) =>
+      apiPost<ApiRecord>(`/questions/${id}/answers/`, { body }),
+  },
+  forums: {
+    list: (search: string, page: number) =>
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/forums/threads/', search, page)),
+    create: (data: { title: string; body: string; category: string }) =>
+      apiPost<ApiRecord>('/forums/threads/', data),
+    replies: (id: number | string) =>
+      apiGet<CollectionResponse<ApiRecord>>(`/forums/threads/${id}/replies/`),
+    addReply: (id: number | string, body: string) =>
+      apiPost<ApiRecord>(`/forums/threads/${id}/replies/`, { body }),
+  },
+  groups: {
+    list: (search: string, page: number) =>
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/groups/', search, page)),
+    create: (data: { title: string; description: string; technologies: string[]; capacity: number }) =>
+      apiPost<ApiRecord>('/groups/', data),
+    join: (id: number | string, message: string) =>
+      apiPost<ApiRecord>(`/groups/${id}/join/`, { message }),
+  },
+  events: {
+    list: (search: string, page: number) =>
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/events/', search, page)),
+    create: (data: { title: string; description: string; category: string; date: string; time: string; location: string }) =>
+      apiPost<ApiRecord>('/events/', data),
+    update: (id: number | string, data: Partial<{ title: string; description: string; category: string; date: string; time: string; location: string; status: string }>) =>
+      apiPatch<ApiRecord>(`/events/${id}/`, data),
+    register: (id: number | string) =>
+      apiPost<ApiRecord>(`/events/${id}/register/`, {}),
+    cancelRegistration: (id: number | string) =>
+      apiPost<ApiRecord>(`/events/${id}/registration/cancel/`, {}),
+  },
+  reports: {
+    list: (search: string, page: number) =>
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/reports/', search, page)),
+    create: (data: { title: string; description: string; target_type: string; target_id: string | number }) =>
+      apiPost<ApiRecord>('/reports/', data),
+    appeals: (reportId: number | string) =>
+      apiGet<CollectionResponse<ApiRecord>>(`/reports/${reportId}/appeals/`),
+    appeal: (reportId: number | string, reason: string) =>
+      apiPost<ApiRecord>(`/reports/${reportId}/appeals/`, { reason }),
+  },
 };
 
 export const leaderApi = {

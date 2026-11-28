@@ -17,6 +17,7 @@ import {
   type ApiCollection, type ApiRecord, type KuiUser, type UserRole,
 } from './api/endpoints';
 import { useAuth } from './context/AuthContext';
+import { EventsView, ForumsView, GroupsView, QnaView, ReportsView } from './community/CommunityViews';
 
 type WorkspacePage =
   | 'home' | 'library' | 'projects' | 'ideas' | 'qna' | 'forums' | 'groups'
@@ -83,17 +84,20 @@ export default function App() {
       <Route path="/resources" element={<PublicSite page="resources" />} />
       <Route path="/events" element={<PublicSite page="events" />} />
       <Route path="/projects" element={<PublicSite page="projects" />} />
+      <Route path="/qna" element={<PublicSite page="qna" />} />
       <Route path="/membership" element={<PublicSite page="membership" />} />
       <Route path="/contact" element={<PublicSite page="contact" />} />
       <Route path="/login" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="login" />} />
       <Route path="/register" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="register" />} />
+      <Route path="/verify-email" element={<AuthRoute mode="verify" />} />
+      <Route path="/reset-password" element={<AuthRoute mode="reset" />} />
       <Route path="/app/*" element={user ? <Workspace user={user} /> : <Navigate to="/login" replace state={{ from: location }} />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
 
-function AuthRoute({ mode }: { mode: 'login' | 'register' }) {
+function AuthRoute({ mode }: { mode: 'login' | 'register' | 'verify' | 'reset' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const requestedPath = (location.state as { from?: { pathname?: unknown } } | null)?.from?.pathname;
@@ -139,14 +143,14 @@ function Workspace({ user }: { user: KuiUser }) {
             <Route path="resources" element={<ResourceLibraryView query={query} user={user} />} />
             <Route path="projects" element={<ProjectShowcaseView query={query} user={user} />} />
             <Route path="ideas" element={<ProjectIdeasView query={query} user={user} />} />
-            <Route path="questions" element={<CollectionView page="qna" query={query} />} />
-            <Route path="forums" element={<CollectionView page="forums" query={query} />} />
-            <Route path="groups" element={<><CollectionView page="groups" query={query} />{['Leader', 'Admin', 'Super Admin'].includes(user.role) && <GroupReviewPanel />}</>} />
-            <Route path="events" element={<CollectionView page="events" query={query} />} />
+            <Route path="questions" element={<QnaView user={user} />} />
+            <Route path="forums" element={<ForumsView user={user} />} />
+            <Route path="groups" element={<><GroupsView user={user} />{['Leader', 'Admin', 'Super Admin'].includes(user.role) && <GroupReviewPanel />}</>} />
+            <Route path="events" element={<EventsView user={user} />} />
             <Route path="membership" element={<MembershipView />} />
             <Route path="notifications" element={<CollectionView page="notifications" query={query} />} />
             <Route path="profile" element={<ProfileView user={user} />} />
-            <Route path="reports" element={<CollectionView page="moderation" query={query} />} />
+            <Route path="reports" element={<ReportsView user={user} />} />
             <Route path="admin" element={<AccessGate user={user} roles={['Admin', 'Super Admin']}><AdminView /></AccessGate>} />
             <Route path="settings" element={<SettingsView onTheme={setDark} />} />
             <Route path="*" element={<Navigate to="/app" replace />} />
@@ -331,7 +335,8 @@ function AdminView() {
   return <section className="workspace-module"><span className="workspace-eyebrow">ADMIN / SUPER ADMIN</span>{error && <div className="workspace-api-error">{error}</div>}{notice && <p className="workspace-notice">{notice}</p>}
     <h2>Role assignments</h2><div className="workspace-card-grid">{users.map((user) => <article className="workspace-record-card" key={user.id}><h3>{String(user.name || user.email || user.id)}</h3><p>{String(user.role || 'Student')}</p><select aria-label={`Role for ${user.name || user.id}`} defaultValue={String(user.role || 'Student')} onChange={(event) => void adminApi.grantRole(user.id, event.target.value as UserRole).catch((caught) => setError(caught instanceof Error ? caught.message : 'Role update failed.'))}><option>Student</option><option>Trusted</option><option>Leader</option><option>Admin</option><option>Super Admin</option></select></article>)}</div>
     <h2>Department approvals</h2><div className="workspace-card-grid">{departments.map((department) => <article className="workspace-record-card" key={department.id}><h3>{String(department.name || department.title || 'Department')}</h3><p>{String(department.status || 'Awaiting approval')}</p><button className="workspace-secondary-button" onClick={() => void perform(() => adminApi.approveDepartment(department.id), 'Department approved.')}>Approve department</button></article>)}</div>
-    <h2>Reports & moderation</h2><div className="workspace-card-grid">{reports.map((report) => <article className="workspace-record-card" key={report.id}><h3>{String(report.title || 'Reported content')}</h3><p>{String(report.description || report.reason || '')}</p><div className="record-actions"><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restrict'), 'Report restricted.')}>Restrict</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'remove'), 'Report removed.')}>Remove</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'dismiss'), 'Report dismissed.')}>Dismiss</button></div></article>)}</div>
+    <h2>Reports & moderation</h2><div className="workspace-card-grid">{reports.map((report) => <article className="workspace-record-card" key={report.id}><h3>{String(report.title || 'Reported content')}</h3><p>{String(report.description || report.reason || '')}</p><div className="record-actions"><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restrict'), 'Report restricted.')}>Restrict</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'remove'), 'Report removed.')}>Remove</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restore'), 'Report decision restored.')}>Restore</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'dismiss'), 'Report dismissed.')}>Dismiss</button></div></article>)}</div>
+    <h2>Payment operations</h2><button className="workspace-primary-button" onClick={() => void perform(() => adminApi.reconcilePayments(), 'Payment reconciliation started.')}>Reconcile pending payments</button>
     <h2>Audit log</h2><div className="workspace-audit-list">{logs.map((entry) => <div key={entry.id}><b>{String(entry.action || entry.title || 'Administrative action')}</b><small>{String(entry.created_at || '')}</small></div>)}</div>
   </section>;
 }
