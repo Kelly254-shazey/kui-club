@@ -28,10 +28,11 @@ it('limits reads and updates to the authenticated user and keeps read operations
     $user = new User;
     $user->setRawAttributes(['user_id' => 1, 'account_status' => 'active', 'email_verified_at' => '2026-01-01 00:00:00']);
     Sanctum::actingAs($user);
-    $this->getJson('/api/v1/notifications')->assertOk()->assertJsonCount(1, 'data.data')->assertJsonPath('data.data.0.title', 'Mine')->assertJsonMissing(['title' => 'Private']);
+    $this->getJson('/api/v1/notifications')->assertOk()->assertJsonCount(1, 'data.data')->assertJsonPath('data.data.0.title', 'Mine')->assertJsonPath('unread_count', 1)->assertJsonMissing(['title' => 'Private']);
     $this->patchJson('/api/v1/notifications/2/read')->assertNotFound();
     $this->patchJson('/api/v1/notifications/3/read')->assertNotFound();
     $this->patchJson('/api/v1/notifications/1/read')->assertOk();
+    $this->getJson('/api/v1/notifications')->assertOk()->assertJsonPath('unread_count', 0);
     $firstRead = DB::table('notifications')->where('notification_id', 1)->value('read_at');
     expect($firstRead)->not->toBeNull();
     $this->patchJson('/api/v1/notifications/1/read')->assertOk();

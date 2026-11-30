@@ -191,6 +191,7 @@ class DiscussionService
         return [
             'post_id' => $contentId,
             'thread_id' => $threadId,
+            'thread_type' => $thread->thread_type,
             'publication_requested' => true,
         ];
     }

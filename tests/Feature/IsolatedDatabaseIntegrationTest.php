@@ -167,3 +167,14 @@ it('enforces roles and persists group requests, notifications and project deleti
     $this->withToken($student)->getJson('/api/v1/users/profile')->assertUnauthorized();
 
 });
+
+it('excludes the removed Q&A schema while retaining forum tables', function (): void {
+    $tables = DB::table('information_schema.tables')->where('table_schema', 'kui_club')->pluck('table_name')->all();
+    expect($tables)->not->toContain('questions', 'answers', 'question_categories', 'discussion_comments')
+        ->toContain('discussion_threads', 'discussion_posts');
+    $views = DB::table('information_schema.views')->where('table_schema', 'kui_club')->pluck('table_name')->all();
+    expect($views)->not->toContain('v_published_questions', 'v_question_answer_summary');
+    $procedures = DB::table('information_schema.routines')->where('routine_schema', 'kui_club')->pluck('routine_name')->all();
+    expect($procedures)->not->toContain('sp_accept_question_answer');
+    expect(DB::table('permissions')->where('permission_key', 'like', 'qna.%')->exists())->toBeFalse();
+});

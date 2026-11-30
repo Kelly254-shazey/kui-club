@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Discussions;
 
 use App\Services\Discussions\DiscussionService;
+use App\Services\ForumBroadcast;
 use Illuminate\Http\Request;
 use App\Http\Requests\Discussions\StoreDiscussionThreadRequest;
 use App\Http\Requests\Discussions\StoreDiscussionPostRequest;
@@ -25,6 +26,10 @@ class DiscussionController extends Controller
             $request->user(),
             $request->validated()
         );
+
+        if ($request->validated()['thread_type'] === 'forum') {
+            app(ForumBroadcast::class)->changed();
+        }
 
         return response()->json([
             'message' => 'Discussion thread created successfully.',
@@ -69,6 +74,12 @@ class DiscussionController extends Controller
             $threadId,
             $request->validated()
         );
+
+        if ($result['thread_type'] === 'forum') {
+            app(ForumBroadcast::class)->changed();
+        }
+
+        unset($result['thread_type']);
 
         return response()->json([
             'message' => 'Discussion post created successfully.',

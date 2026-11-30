@@ -18,7 +18,10 @@ class NotificationController extends Controller
             ->orderByDesc('notification_id')
             ->paginate(20, ['notification_id', 'notification_type', 'title', 'body', 'created_at', 'read_at']);
 
-        return response()->json(['data' => $notifications]);
+        $unreadCount = DB::table('notifications')->where('user_id', $request->user()->user_id)
+            ->whereNull('archived_at')->whereNull('read_at')->count();
+
+        return response()->json(['data' => $notifications, 'unread_count' => $unreadCount]);
     }
 
     public function read(Request $request, int $notificationId): JsonResponse
