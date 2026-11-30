@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Heart, MapPin } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import { Logo } from '@/components/ui/Logo'
 
 const COLUMNS = [
@@ -66,7 +66,7 @@ export function Footer() {
         <div className="footer-bottom">
           <p>© {new Date().getFullYear()} KUI Informatics Club · Kibabii University. All rights reserved.</p>
           <p className="footer-made">
-            Built by students, for students <Heart size={13} fill="currentColor" /> in Bungoma
+            Built by students, for students ❤️ in Kibabii
           </p>
         </div>
       </div>
