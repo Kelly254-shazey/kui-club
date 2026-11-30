@@ -1,3 +1,5 @@
+> **Schema update:** Q&A objects were removed from the packaged installer. Counts and historic claims below refer to the upstream schema, not the revised installer. The revised installer has been tested only on disposable MariaDB, not on MySQL 8.4. No existing database was changed.
+
 > **Integration warning:** This README describes the upstream architecture and includes aspirational flows that are not necessarily implemented in this package. The installer below **drops and recreates `kui_club`**; never execute it against a database server containing data you need. The combined package is not production-ready. See `../frontend/docs/API-INTEGRATION.md`, `../frontend/docs/LINUX-VPS-RELEASE.md`, and `REGISTRATION-PROVISIONING.md` for actual implementation status and safe provisioning guidance.
 
 # KUI Club Platform — Database Architecture & System Flow Guide
@@ -61,7 +63,7 @@ flowchart TD
 | **Triggers** | **59** | Normalize emails/IDs, guard protected statuses, update group capacity, and write append-only audit logs. |
 | **Stored Procedures (`sp_*`)** | **38** | Atomic, permission-checked workflows for every critical business action. |
 | **Scheduled Events (`ev_*`)** | **3** | Optional maintenance jobs for membership and announcement expiry (created `DISABLE` by default). |
-| **Full-Text Indexes (`ft_*`)** | **12** | Fast keyword search across resources, projects, ideas, Q&A, coding groups, events, and announcements. |
+| **Full-Text Indexes (`ft_*`)** | **12** | Fast keyword search across resources, projects, ideas, coding groups, events, and announcements. |
 
 ---
 
@@ -121,9 +123,7 @@ Students pitch project ideas (`project_ideas`) and form teams through two paths:
 
 ---
 
-### Flow 5: Q&A and Discussion Forums
-- **Questions & Answers:** Students post questions (`questions`) and answers (`answers`), and add comments (`discussion_comments`).
-- **Accepting the Best Answer (`sp_accept_question_answer`):** The question owner (or a Q&A moderator) marks one answer as accepted. The procedure unmarks any previously accepted answer and updates `questions.accepted_answer_id` in one transaction.
+### Flow 5: Discussion Forums
 - **Discussion Forums (`discussion_threads` & `discussion_posts`):** Supports general club forums, coding-group threads, and project-specific discussion threads.
 
 ---
@@ -213,7 +213,7 @@ sequenceDiagram
 | **0. Versioning (1)** | `schema_versions` |
 | **1. Identity & RBAC (17)** | `departments`, `users`, `email_domain_policies`, `user_profiles`, `user_preferences`, `auth_tokens`, `user_sessions`, `mfa_factors`, `mfa_recovery_codes`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permission_overrides`, `user_status_history`, `site_settings`, `feature_flags` |
 | **2. Learning & Projects (15)** | `content_items`, `tags`, `content_tags`, `content_attachments`, `resource_categories`, `academic_terms`, `course_units`, `academic_resources`, `academic_resource_versions`, `technologies`, `projects`, `project_technologies`, `project_media`, `project_comments`, `project_ratings` |
-| **3. Community & Groups (18)** | `skills`, `project_ideas`, `idea_required_skills`, `idea_technologies`, `collaboration_requests`, `idea_invitations`, `idea_collaborators`, `question_categories`, `questions`, `answers`, `discussion_comments`, `coding_groups`, `group_required_skills`, `group_technologies`, `group_join_requests`, `group_members`, `discussion_threads`, `discussion_posts` |
+| **3. Community & Groups (18)** | `skills`, `project_ideas`, `idea_required_skills`, `idea_technologies`, `collaboration_requests`, `idea_invitations`, `idea_collaborators`, `coding_groups`, `group_required_skills`, `group_technologies`, `group_join_requests`, `group_members`, `discussion_threads`, `discussion_posts` |
 | **4. Events & Payments (10)** | `events`, `event_registrations`, `event_invitations`, `event_change_logs`, `announcements`, `membership_plans`, `memberships`, `payment_transactions`, `payment_provider_events`, `payment_refunds` |
 | **5. Notifications & Audit (10)** | `notifications`, `notification_preferences`, `notification_deliveries`, `content_reports`, `moderation_actions`, `moderation_appeals`, `audit_logs`, `outbox_events`, `api_idempotency_keys`, `security_events` |
 
@@ -221,7 +221,7 @@ sequenceDiagram
 
 ## 5. Laravel API & React Integration Rules
 
-1. **Read Path (`v_*` Views):** Query the 37 `SQL SECURITY INVOKER` views (`v_public_academic_resources`, `v_public_projects`, `v_open_project_ideas`, `v_published_questions`, `v_discoverable_coding_groups`, `v_upcoming_events`, `v_unread_notifications`, etc.) and return paginated Laravel API Resources. Keep `v_user_auth_lookup` restricted to the login service and never serialize `password_hash`.
+1. **Read Path (`v_*` Views):** Query the 37 `SQL SECURITY INVOKER` views (`v_public_academic_resources`, `v_public_projects`, `v_open_project_ideas`, `v_discoverable_coding_groups`, `v_upcoming_events`, `v_unread_notifications`, etc.) and return paginated Laravel API Resources. Keep `v_user_auth_lookup` restricted to the login service and never serialize `password_hash`.
 2. **Write Path (`sp_*` Procedures):** Call stored procedures with positional parameter bindings (`CALL sp_name(?, ?, ?)`). Do **not** wrap procedures that manage their own `START TRANSACTION`/`COMMIT` inside an outer `DB::transaction()`.
 3. **Session Context Cleanup:** For direct table writes outside stored procedures, set `@kui_actor_user_id`, `@kui_request_id`, and `@kui_client_ip = INET6_ATON(?)` on the connection, and **always reset them to `NULL` in a `finally` block** so context never leaks across pooled connections.
 4. **Least-Privilege MySQL User:** The Laravel API database user must only have `SELECT, INSERT, UPDATE, DELETE` on `kui_club.*` and `EXECUTE` on the 37 application procedures (excluding `sp_bootstrap_first_super_admin`). Never grant `CREATE`, `ALTER`, `DROP`, `TRIGGER`, `EVENT`, or `GRANT OPTION` to the web application.
@@ -234,9 +234,8 @@ The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) w
 
 1. **Fixed Missing Full-Text Index Column (Error 1072) in `project_comments`:** Updated `FULLTEXT KEY ft_project_comments_body (comment_body)` to `(body)` to match the table's `body` column.
 2. **Fixed Unescaped Apostrophe Syntax Error (Error 1064) in `sp_review_group_join_request`:** Escaped `'Only this group''s leader...'` so the procedure compiles cleanly.
-3. **Fixed `CHECK` Constraint + `FOREIGN KEY` Referential Action Conflicts (MySQL 8.0.16+ / 8.4 Error 3823):** In MySQL 8.x, columns referenced in a `CHECK` constraint cannot use `ON DELETE SET NULL` or `ON DELETE CASCADE` in a foreign key. Updated `fk_user_roles_revoked_by`, `fk_resource_versions_attachment`, `fk_discussion_comments_question`, `fk_discussion_comments_answer`, `fk_discussion_threads_group`, and `fk_discussion_threads_project` to `ON DELETE RESTRICT`.
+3. **Fixed `CHECK` Constraint + `FOREIGN KEY` Referential Action Conflicts (MySQL 8.0.16+ / 8.4 Error 3823):** In MySQL 8.x, columns referenced in a `CHECK` constraint cannot use `ON DELETE SET NULL` or `ON DELETE CASCADE` in a foreign key. Updated `fk_user_roles_revoked_by`, `fk_resource_versions_attachment`, `fk_discussion_threads_group`, and `fk_discussion_threads_project` to `ON DELETE RESTRICT`.
 4. **Fixed Universal Collation Compatibility (XAMPP / MariaDB Error 1273):** Replaced the MySQL-8-only `utf8mb4_0900_ai_ci` collation with `utf8mb4_unicode_ci` so the script runs cleanly in MySQL Workbench (MySQL 8.x), XAMPP, and MariaDB 10.4+.
-5. **Fixed InnoDB Full-Text Rebuild Ordering on `questions` (MariaDB / XAMPP Compatibility):** Moved `ADD FULLTEXT KEY ft_questions (question_title, question_body)` into the `ALTER TABLE questions` statement alongside `fk_questions_accepted_answer` so MariaDB does not rebuild an existing InnoDB FTS tablespace during schema creation.
 6. **Fixed `ROW_COUNT()` Reset Bug in `sp_expire_memberships`:** Captured `SET v_expired_count = ROW_COUNT();` immediately after `UPDATE memberships` before resetting `@kui_actor_user_id = NULL`, so the procedure accurately returns the number of expired memberships.
 7. **Fixed Session Variable Leak in `sp_mark_notification_read`:** Captured `ROW_COUNT()` into `v_rows_updated` and reset `SET @kui_actor_user_id = NULL;` before returning.
 8. **Improved Procedure Validation & View Consistency:** Moved the empty-reason check before DML in `sp_grant_manual_membership`, added a null check on `v_student_role_id` in `sp_approve_student_registration`, guarded `RELEASE_LOCK` in `sp_bootstrap_first_super_admin`, removed unused local variables, and standardized `SUM(CASE WHEN ...)` in `v_user_content_summary`.

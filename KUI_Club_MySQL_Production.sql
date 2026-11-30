@@ -306,7 +306,7 @@ CREATE TABLE content_items (
   KEY ix_content_publication (content_type, lifecycle_status, visibility, published_at),
   KEY ix_content_status_updated (lifecycle_status, updated_at),
   CONSTRAINT fk_content_items_owner FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE RESTRICT,
-  CONSTRAINT chk_content_type CHECK (content_type IN ('academic_resource','project','project_idea','question','answer','project_comment','discussion_comment','discussion_thread','discussion_post')),
+  CONSTRAINT chk_content_type CHECK (content_type IN ('academic_resource','project','project_idea','project_comment','discussion_thread','discussion_post')),
   CONSTRAINT chk_content_status CHECK (lifecycle_status IN ('draft','pending_review','published','restricted','removed','archived')),
   CONSTRAINT chk_content_visibility CHECK (visibility IN ('public','members','group','private','unlisted')),
   CONSTRAINT chk_content_published_timestamp CHECK (lifecycle_status <> 'published' OR published_at IS NOT NULL)
@@ -648,64 +648,6 @@ CREATE TABLE idea_collaborators (
   CONSTRAINT chk_idea_collaborator_status CHECK (status IN ('active','left','removed'))
 ) ENGINE=InnoDB;
 
-CREATE TABLE question_categories (
-  question_category_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  category_key VARCHAR(60) NOT NULL,
-  category_name VARCHAR(120) NOT NULL,
-  description VARCHAR(500) NULL,
-  is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  PRIMARY KEY (question_category_id),
-  UNIQUE KEY uq_question_categories_key (category_key),
-  UNIQUE KEY uq_question_categories_name (category_name)
-) ENGINE=InnoDB;
-
-CREATE TABLE questions (
-  content_id BIGINT UNSIGNED NOT NULL,
-  question_category_id BIGINT UNSIGNED NOT NULL,
-  course_unit_id BIGINT UNSIGNED NULL,
-  question_title VARCHAR(300) NOT NULL,
-  question_body MEDIUMTEXT NOT NULL,
-  accepted_answer_id BIGINT UNSIGNED NULL,
-  PRIMARY KEY (content_id),
-  KEY ix_questions_category (question_category_id, content_id),
-  KEY ix_questions_course (course_unit_id, content_id),
-  CONSTRAINT fk_questions_content FOREIGN KEY (content_id) REFERENCES content_items(content_id) ON DELETE CASCADE,
-  CONSTRAINT fk_questions_category FOREIGN KEY (question_category_id) REFERENCES question_categories(question_category_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_questions_course FOREIGN KEY (course_unit_id) REFERENCES course_units(course_unit_id) ON DELETE SET NULL
-) ENGINE=InnoDB;
-
-CREATE TABLE answers (
-  content_id BIGINT UNSIGNED NOT NULL,
-  question_id BIGINT UNSIGNED NOT NULL,
-  is_accepted BOOLEAN NOT NULL DEFAULT FALSE,
-  accepted_at DATETIME(6) NULL,
-  answer_body MEDIUMTEXT NOT NULL,
-  PRIMARY KEY (content_id),
-  FULLTEXT KEY ft_answers_body (answer_body),
-  KEY ix_answers_question (question_id, is_accepted, content_id),
-  CONSTRAINT fk_answers_content FOREIGN KEY (content_id) REFERENCES content_items(content_id) ON DELETE CASCADE,
-  CONSTRAINT fk_answers_question FOREIGN KEY (question_id) REFERENCES questions(content_id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
-CREATE TABLE discussion_comments (
-  content_id BIGINT UNSIGNED NOT NULL,
-  question_id BIGINT UNSIGNED NULL,
-  answer_id BIGINT UNSIGNED NULL,
-  parent_comment_id BIGINT UNSIGNED NULL,
-  comment_body TEXT NOT NULL,
-  edited_at DATETIME(6) NULL,
-  PRIMARY KEY (content_id),
-  FULLTEXT KEY ft_discussion_comments_body (comment_body),
-  KEY ix_discussion_comments_question (question_id, content_id),
-  KEY ix_discussion_comments_answer (answer_id, content_id),
-  KEY ix_discussion_comments_parent (parent_comment_id),
-  CONSTRAINT fk_discussion_comments_content FOREIGN KEY (content_id) REFERENCES content_items(content_id) ON DELETE CASCADE,
-  CONSTRAINT fk_discussion_comments_question FOREIGN KEY (question_id) REFERENCES questions(content_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_discussion_comments_answer FOREIGN KEY (answer_id) REFERENCES answers(content_id) ON DELETE RESTRICT,
-  CONSTRAINT fk_discussion_comments_parent FOREIGN KEY (parent_comment_id) REFERENCES discussion_comments(content_id) ON DELETE SET NULL,
-  CONSTRAINT chk_discussion_comment_target CHECK ((question_id IS NOT NULL AND answer_id IS NULL) OR (question_id IS NULL AND answer_id IS NOT NULL))
-) ENGINE=InnoDB;
-
 CREATE TABLE coding_groups (
   group_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   created_by BIGINT UNSIGNED NOT NULL,
@@ -827,12 +769,6 @@ CREATE TABLE discussion_posts (
   CONSTRAINT fk_discussion_posts_thread FOREIGN KEY (thread_id) REFERENCES discussion_threads(content_id) ON DELETE CASCADE,
   CONSTRAINT fk_discussion_posts_parent FOREIGN KEY (parent_post_id) REFERENCES discussion_posts(content_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
-
--- Added after both sides of the Q&A relationship exist to resolve the accepted-answer cycle.
-ALTER TABLE questions
-  ADD CONSTRAINT fk_questions_accepted_answer
-  FOREIGN KEY (accepted_answer_id) REFERENCES answers(content_id) ON DELETE SET NULL,
-  ADD FULLTEXT KEY ft_questions (question_title, question_body);
 
 USE kui_club;
 
@@ -1396,27 +1332,6 @@ JOIN project_ideas pi ON pi.content_id = ic.idea_id
 JOIN users u ON u.user_id = ic.user_id
 WHERE ic.status = 'active';
 
-CREATE OR REPLACE SQL SECURITY INVOKER VIEW v_published_questions AS
-SELECT q.content_id AS question_id, q.question_title, q.question_body,
-       qc.category_name, cu.course_code, cu.unit_name,
-       ci.owner_id, ci.published_at,
-       (SELECT COUNT(*) FROM answers a WHERE a.question_id = q.content_id) AS answer_count
-FROM questions q
-JOIN content_items ci ON ci.content_id = q.content_id
-JOIN question_categories qc ON qc.question_category_id = q.question_category_id
-LEFT JOIN course_units cu ON cu.course_unit_id = q.course_unit_id
-WHERE ci.lifecycle_status = 'published'
-  AND ci.visibility = 'public'
-  AND ci.deleted_at IS NULL;
-
-CREATE OR REPLACE SQL SECURITY INVOKER VIEW v_question_answer_summary AS
-SELECT q.content_id AS question_id, q.question_title,
-       COUNT(a.content_id) AS answer_count,
-       SUM(CASE WHEN a.is_accepted = TRUE THEN 1 ELSE 0 END) AS accepted_answer_count
-FROM questions q
-LEFT JOIN answers a ON a.question_id = q.content_id
-GROUP BY q.content_id, q.question_title;
-
 CREATE OR REPLACE SQL SECURITY INVOKER VIEW v_active_group_members AS
 SELECT gm.group_member_id, gm.group_id, cg.group_name, gm.user_id,
        u.display_name, gm.member_role, gm.joined_at
@@ -1774,28 +1689,6 @@ BEGIN
   END IF;
 END$$
 
-CREATE TRIGGER bi_questions_type
-BEFORE INSERT ON questions
-FOR EACH ROW
-BEGIN
-  DECLARE v_type VARCHAR(32);
-  SELECT content_type INTO v_type FROM content_items WHERE content_id = NEW.content_id;
-  IF v_type IS NULL OR v_type <> 'question' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'questions.content_id must reference question content.';
-  END IF;
-END$$
-
-CREATE TRIGGER bi_answers_type
-BEFORE INSERT ON answers
-FOR EACH ROW
-BEGIN
-  DECLARE v_type VARCHAR(32);
-  SELECT content_type INTO v_type FROM content_items WHERE content_id = NEW.content_id;
-  IF v_type IS NULL OR v_type <> 'answer' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'answers.content_id must reference answer content.';
-  END IF;
-END$$
-
 CREATE TRIGGER bi_project_comments_type
 BEFORE INSERT ON project_comments
 FOR EACH ROW
@@ -1804,17 +1697,6 @@ BEGIN
   SELECT content_type INTO v_type FROM content_items WHERE content_id = NEW.content_id;
   IF v_type IS NULL OR v_type <> 'project_comment' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'project_comments.content_id must reference project_comment content.';
-  END IF;
-END$$
-
-CREATE TRIGGER bi_discussion_comments_type
-BEFORE INSERT ON discussion_comments
-FOR EACH ROW
-BEGIN
-  DECLARE v_type VARCHAR(32);
-  SELECT content_type INTO v_type FROM content_items WHERE content_id = NEW.content_id;
-  IF v_type IS NULL OR v_type <> 'discussion_comment' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'discussion_comments.content_id must reference discussion_comment content.';
   END IF;
 END$$
 
@@ -3747,46 +3629,6 @@ BEGIN
   SELECT p_invitation_id AS invitation_id, p_response AS response;
 END$$
 
-CREATE PROCEDURE sp_accept_question_answer(
-  IN p_question_id BIGINT UNSIGNED,
-  IN p_answer_id BIGINT UNSIGNED,
-  IN p_actor_id BIGINT UNSIGNED
-)
-SQL SECURITY DEFINER
-BEGIN
-  DECLARE v_question_owner BIGINT UNSIGNED DEFAULT NULL;
-  DECLARE v_answer_question BIGINT UNSIGNED DEFAULT NULL;
-  DECLARE v_allowed INT DEFAULT 0;
-  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; SET @kui_actor_user_id = NULL; SET @kui_content_state_change = NULL; SET @kui_membership_activation = NULL; SET @kui_payment_confirmation = NULL; SET @kui_payment_reversal = NULL; SET @kui_status_change_reason = NULL; SET @kui_request_id = NULL; SET @kui_client_ip = NULL; RESIGNAL; END;
-  START TRANSACTION;
-  SET @kui_actor_user_id = p_actor_id;
-  SELECT ci.owner_id INTO v_question_owner
-    FROM questions q JOIN content_items ci ON ci.content_id = q.content_id
-   WHERE q.content_id = p_question_id FOR UPDATE;
-  SELECT question_id INTO v_answer_question FROM answers WHERE content_id = p_answer_id FOR UPDATE;
-  SELECT COUNT(*) INTO v_allowed FROM v_user_effective_permissions
-   WHERE user_id = p_actor_id AND permission_key = 'qna.manage_any';
-  IF v_question_owner IS NULL OR v_answer_question IS NULL OR v_answer_question <> p_question_id THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Answer does not belong to the specified question.';
-  END IF;
-  IF p_actor_id <> v_question_owner AND v_allowed = 0 THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only the question owner or an authorized Q&A administrator may accept an answer.';
-  END IF;
-  UPDATE answers SET is_accepted = FALSE, accepted_at = NULL WHERE question_id = p_question_id;
-  UPDATE answers SET is_accepted = TRUE, accepted_at = UTC_TIMESTAMP(6) WHERE content_id = p_answer_id;
-  UPDATE questions SET accepted_answer_id = p_answer_id WHERE content_id = p_question_id;
-  SET @kui_actor_user_id = NULL;
-  SET @kui_content_state_change = NULL;
-  SET @kui_membership_activation = NULL;
-  SET @kui_payment_confirmation = NULL;
-  SET @kui_payment_reversal = NULL;
-  SET @kui_status_change_reason = NULL;
-  SET @kui_request_id = NULL;
-  SET @kui_client_ip = NULL;
-  COMMIT;
-  SELECT p_question_id AS question_id, p_answer_id AS accepted_answer_id;
-END$$
-
 CREATE PROCEDURE sp_rate_project(
   IN p_project_id BIGINT UNSIGNED,
   IN p_rater_id BIGINT UNSIGNED,
@@ -4516,8 +4358,6 @@ INSERT IGNORE INTO permissions(permission_key, description) VALUES
 ('groups.manage_own', 'Manage coding groups led by the actor.'),
 ('groups.review_requests', 'Review join requests for coding groups.'),
 ('groups.join', 'Request to join coding groups.'),
-('qna.create', 'Create questions and answers.'),
-('qna.manage_any', 'Manage Q&A content and select accepted answers on behalf of users.'),
 ('forum.create', 'Create forum threads and discussion posts.'),
 ('events.register', 'Register for eligible club events.'),
 ('events.manage', 'Create, publish, update and cancel club events.'),
@@ -4558,7 +4398,7 @@ INSERT IGNORE INTO role_permissions(role_id, permission_id)
 SELECT r.role_id, p.permission_id
 FROM roles r JOIN permissions p ON p.permission_key IN (
   'resources.upload','content.publish_own','projects.create','projects.manage_own','projects.rate',
-  'ideas.create','collaboration.request','groups.join','qna.create','forum.create','events.register'
+  'ideas.create','collaboration.request','groups.join','forum.create','events.register'
 )
 WHERE r.role_key = 'student';
 
@@ -4571,12 +4411,6 @@ INSERT IGNORE INTO resource_categories(category_key, category_name, description,
 ('video_tutorial', 'Video Tutorials', 'Video tutorials or externally hosted learning videos.', 60),
 ('reference', 'References', 'Other approved reference material.', 70),
 ('other', 'Other', 'Other approved academic resources.', 90);
-
-INSERT IGNORE INTO question_categories(category_key, category_name, description) VALUES
-('course_unit', 'Course Units', 'Questions related to specific course units.'),
-('programming', 'Programming Languages', 'Programming language and coding questions.'),
-('software_development', 'Software Development', 'Software engineering and development questions.'),
-('general_technology', 'General Technology', 'General computing and technology questions.');
 
 INSERT IGNORE INTO site_settings(setting_key, setting_value, description, is_public) VALUES
 ('platform_name', JSON_QUOTE('KUI Club'), 'Public platform name.', TRUE),
