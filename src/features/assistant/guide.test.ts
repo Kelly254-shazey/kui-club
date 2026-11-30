@@ -38,7 +38,7 @@ describe('guide — intent routing', () => {
   })
 
   it('handles punctuation and apostrophes', () => {
-    expect(answer("where's the Q&A?", guest).actions?.some((a) => a.to.startsWith('/questions'))).toBe(true)
+    expect(answer("what's on this week?", guest).actions?.some((a) => a.to === '/events')).toBe(true)
   })
 
   it('returns a prompt for an empty utterance instead of guessing', () => {

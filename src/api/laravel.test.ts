@@ -29,3 +29,8 @@ describe('Laravel response and request contracts', () => {
     expect(fetcher.mock.calls[0][1].headers.Authorization).toBe('Bearer test-token')
   })
 })
+it('rejects a malformed group detail instead of presenting an empty record', async () => {
+  const { getDirectoryItem } = await import('./laravel')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 })))
+  await expect(getDirectoryItem('groups', '1')).rejects.toThrow('Unexpected detail response')
+})

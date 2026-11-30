@@ -11,7 +11,6 @@ import {
   Lightbulb,
   LogOut,
   Menu,
-  MessageCircle,
   MessageSquareText,
   Search,
   Settings,
@@ -26,6 +25,7 @@ import { IconButton } from '@/components/ui/Button'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useCommandPalette } from '@/components/ui/CommandPalette'
 import { useAuth } from '@/auth/AuthContext'
+import { useUnreadCount } from '@/features/live/useUnreadCount'
 import { cn } from '@/lib/cn'
 import { roleLabel } from '@/lib/capabilities'
 import type { User as AppUser } from '@/data/types'
@@ -42,7 +42,6 @@ const NAV = [
       { to: '/resources', label: 'Resources', icon: BookOpen },
       { to: '/projects', label: 'Projects', icon: FolderKanban },
       { to: '/ideas', label: 'Ideas', icon: Lightbulb },
-      { to: '/questions', label: 'Q&A', icon: MessageCircle },
       { to: '/forums', label: 'Forums', icon: MessageSquareText },
     ],
   },
@@ -79,7 +78,7 @@ export function AppLayout() {
   const [drawer, setDrawer] = useState(false)
   const location = useLocation()
 
-  const unread = 0
+  const unread = useUnreadCount()
 
   useEffect(() => {
     setDrawer(false)

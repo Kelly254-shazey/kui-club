@@ -20,7 +20,7 @@ export default function NotFound() {
           <Button variant="ghost" to="/signin" icon={<ArrowLeft size={15} />}>Sign in</Button>
         </div>
         <p className="hint" style={{ marginTop: 10 }}>
-          Think this is a mistake? <a href="mailto:club@kui.ac.ke" style={{ color: 'var(--accent-300)' }}>Tell the club</a>.
+Think this is a mistake? Contact the club administrators.
         </p>
       </div>
     </div>

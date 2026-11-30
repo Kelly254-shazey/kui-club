@@ -18,6 +18,7 @@ import { Assistant } from '@/features/assistant/Assistant'
 import { Button, IconButton } from '@/components/ui/Button'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useAuth } from '@/auth/AuthContext'
+import { useUnreadCount } from '@/features/live/useUnreadCount'
 import { useCommandPalette } from '@/components/ui/CommandPalette'
 import { roleLabel } from '@/lib/capabilities'
 import { cn } from '@/lib/cn'
@@ -28,7 +29,6 @@ const NAV = [
   { to: '/', label: 'Home', end: true },
   { to: '/resources', label: 'Resources' },
   { to: '/projects', label: 'Projects' },
-  { to: '/questions', label: 'Q&A' },
   { to: '/groups', label: 'Groups' },
   { to: '/events', label: 'Events' },
   { to: '/discord', label: 'Discord' },
@@ -40,7 +40,7 @@ export function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
 
-  const unread = 0
+  const unread = useUnreadCount()
 
   useEffect(() => {
     setMenuOpen(false)

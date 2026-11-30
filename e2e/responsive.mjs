@@ -5,8 +5,8 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5173'
 const OUT = './.smoke/responsive'
 fs.mkdirSync(OUT, { recursive: true })
 
-const publicRoutes = ['/', '/resources', '/projects', '/questions', '/groups', '/events', '/discord', '/discord/recordings', '/ideas', '/forums', '/search?q=laravel', '/signup', '/signin', '/pending-approval', '/forgot-password', '/reset-password', '/verify-email', '/403', '/nope']
-const appRoutes = ['/dashboard', '/notifications', '/profile', '/settings', '/membership', '/my/reports', '/resources/upload', '/projects/new', '/questions/ask', '/moderation', '/admin', '/admin/users']
+const publicRoutes = ['/', '/resources', '/projects', '/groups', '/events', '/discord', '/discord/recordings', '/ideas', '/forums', '/search?q=laravel', '/signup', '/signin', '/pending-approval', '/forgot-password', '/reset-password', '/verify-email', '/403', '/nope']
+const appRoutes = ['/dashboard', '/notifications', '/profile', '/settings', '/membership', '/my/reports', '/resources/upload', '/projects/new', '/moderation', '/admin', '/admin/users']
 
 const widths = [320, 360, 390, 768, 1024, 1280, 1440]
 const browser = await chromium.launch()

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 const BASE='http://127.0.0.1:5174'
-const routes=['/','/resources','/projects','/questions','/groups','/events','/discord','/discord/recordings','/ideas','/forums','/membership','/signin','/signup','/dashboard','/notifications','/profile','/settings','/search?q=react','/admin','/admin/users','/admin/events','/admin/payments','/admin/reports','/admin/audit','/admin/settings','/moderation','/my/reports','/resources/upload','/projects/new','/404']
+const routes=['/','/resources','/projects','/groups','/events','/discord','/discord/recordings','/ideas','/forums','/membership','/signin','/signup','/dashboard','/notifications','/profile','/settings','/search?q=react','/admin','/admin/users','/admin/events','/admin/payments','/admin/reports','/admin/audit','/admin/settings','/moderation','/my/reports','/resources/upload','/projects/new','/404']
 const widths=[320,360,390,414]
 const b=await chromium.launch(); let bad=0
 for (const role of ['guest','student','admin']) {

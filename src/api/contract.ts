@@ -1,12 +1,11 @@
 import type { Paginated } from './types';
-import type { AdminUser, Announcement, AuditEntry, ClubEvent, Group, Idea, Notification, PaymentRecord, Plan, Project, Question, Recording, ReportItem, Resource, Thread, User } from '@/data/types';
+import type { AdminUser, Announcement, AuditEntry, ClubEvent, Group, Idea, Notification, PaymentRecord, Plan, Project, Recording, ReportItem, Resource, Thread, User } from '@/data/types';
 /** UI method types; not a claim that the backend implements each operation. */
 export interface ApiClient {
     dashboard(user?: User | null): Promise<{
         stats: {
             resources: number;
             projects: number;
-            questions: number;
             events: number;
             members: number;
             downloads: number;
@@ -74,25 +73,6 @@ export interface ApiClient {
             author: string;
             body: string;
             createdAt: string;
-        }>;
-    };
-    questions: {
-        list(params?: {
-            q?: string;
-            tag?: string;
-            filter?: string;
-            sort?: string;
-        }): Promise<Question[]>;
-        get(id: string): Promise<Question>;
-        ask(_payload: {
-            title: string;
-            body: string;
-            tags: string[];
-        }): Promise<{
-            id: string;
-        }>;
-        answer(_id: string, _body: string): Promise<{
-            ok: boolean;
         }>;
     };
     groups: {
@@ -179,7 +159,6 @@ export interface ApiClient {
     search(q: string): Promise<{
         resources: Resource[];
         projects: Project[];
-        questions: Question[];
         groups: Group[];
         events: ClubEvent[];
         recordings: Recording[];

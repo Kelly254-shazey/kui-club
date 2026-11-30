@@ -19,6 +19,14 @@ export class HttpError extends Error {
   }
 }
 
+export function formatHttpError(error: unknown, fallback: string): string {
+  if (error instanceof HttpError && error.details) {
+    const messages = Object.values(error.details).flat().filter((value): value is string => typeof value === 'string' && value.length > 0)
+    if (messages.length) return [...new Set(messages)].join(' ')
+  }
+  return error instanceof Error ? error.message : fallback
+}
+
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
   timeoutMs?: number

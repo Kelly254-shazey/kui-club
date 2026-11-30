@@ -8,7 +8,6 @@ const COLUMNS = [
     links: [
       { label: 'Academic resources', to: '/resources' },
       { label: 'Project showcase', to: '/projects' },
-      { label: 'Questions & answers', to: '/questions' },
       { label: 'Ideas & collaboration', to: '/ideas' },
     ],
   },

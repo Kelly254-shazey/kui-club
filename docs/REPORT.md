@@ -1,3 +1,5 @@
+> **Historical report:** This describes earlier prototypes and is not current feature or test evidence. The Q&A section has since been removed. Use `API-INTEGRATION.md` and `REALTIME.md` for current scope.
+
 > **Historical report:** This describes the earlier demo frontend and its test results. It does not describe the current partial Laravel integration. See `API-INTEGRATION.md` for current status and blockers.
 
 # KUI Informatics Club Platform — build report
@@ -57,7 +59,7 @@ Behaviour actually exercised (not just rendered): search narrowing and clearing,
 command palette, 404, invalid sign-in, sign-in redirect, three-step sign-up including the
 non-computing approval branch, notification mark-read and delivery switches, Discord invite modal
 (both the "not configured" copy and the absence of a guessed link), recording search/topic filter/watch
-modal, event register → cancel, group join request, project star rating and commenting, Q&A voting,
+modal, event register → cancel, group join request, project star rating and commenting, 
 membership checkout, admin role-grant reason gating, moderation guard, profile editing, theme switch,
 session revocation, skip link, keyboard tab order, mobile hamburger and bottom navigation, reduced motion.
 
@@ -223,12 +225,11 @@ stack four toasts.
 
 | Page | Was | Now |
 | --- | --- | --- |
-| Projects, Groups, Ideas, Questions, Events, Forums | facet chips counted from the mock arrays | derived from the **query result** |
+| Projects, Groups, Ideas, Events, Forums | facet chips counted from the mock arrays | derived from the **query result** |
 | Landing | 3 featured projects + upcoming events from the mock arrays | `api.projects.list` / `api.events.list` |
 | Discord | past recordings and the archive count from the mock arrays | `api.recordings.list` / `api.events.list` |
 | Recordings | topic chips from the mock array | **`api.recordings.facets()`** — a paginated list cannot know its own facets |
 | Resources | per-type counts from the mock array | **`api.resources.facets()`** — same reason |
-| Ask a question | duplicate scan over the mock array | `api.questions.list` |
 
 Two `facets()` methods were added to the contract because a **paginated** list genuinely cannot produce
 them. That is the pattern the backend will need to provide; the mock implements it over its own data so
@@ -481,7 +482,6 @@ helper in one file), 1 × `no-did-update-set-state` (error-boundary reset).
 | Auth (6 pages) | Not present | Complete — validation, password toggle, multi-step sign-up, approval branch | SignUp 3 unit, 6 interaction checks | No real session; demo sign-in only |
 | Resources (3 pages) | Not present | Complete — filters, pagination, detail, upload with review copy | Search/filter/clear interactions | Upload does not persist (no endpoint) |
 | Projects (3 pages) | Not present | Complete — browse, detail with rating + comments, new/edit form | Rating + comment interactions | Draft persistence is sessionStorage only |
-| Q&A (3 pages) | Not present | Complete — list, markdown answers, votes, ask with duplicate notice | Voting + answer interactions | — |
 | Ideas | Not present | Complete | Route render | — |
 | Forums (2 pages) | Not present | Complete — categories, thread replies | Route render | Reply does not persist |
 | Groups (3 pages) | Not present | Complete — browse, detail, leader console | Join-request flow | Leader actions are local state only |

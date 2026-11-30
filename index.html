@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -12,15 +12,13 @@
     <meta property="og:title" content="KUI Informatics Club · Kibabii University" />
     <meta
       property="og:description"
-      content="Where Kibabii's builders learn, ship and rise. Academic resources, project showcase, Q&A, coding groups and events."
+      content="Learn tech and build together with Kibabii University's KUI Informatics Club. Explore resources, projects, groups and events."
     />
     <meta property="og:type" content="website" />
     <title>KUI Informatics Club · Kibabii University</title>
   </head>
   <body>
     <script>
-      // Set the theme before the first paint. `:root` carries the dark tokens,
-      // so a first visit paints dark with no flash; a stored 'light' opts out.
       try {
         if (localStorage.getItem('kui-theme') === 'light') {
           document.documentElement.dataset.theme = 'light'

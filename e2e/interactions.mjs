@@ -263,29 +263,6 @@ await block('Project rating & comment', async () => {
   await ctx.close()
 })
 
-/* ---------------- 9. Q&A voting ---------------- */
-await block('Q&A voting', async () => {
-  const { ctx, page } = await newPage('student')
-  await page.goto(`${BASE}/questions/q_01`)
-  await page.waitForTimeout(1000)
-  const vote = page.getByRole('button', { name: /upvote|vote/i }).first()
-  if (await vote.count()) {
-    await vote.click()
-    await page.waitForTimeout(700)
-    check('Q&A: vote registers without error', true)
-  } else {
-    check('Q&A: vote button present', false)
-  }
-  const answer = page.locator('textarea').first()
-  if (await answer.count()) {
-    await answer.fill('Check the queue driver config in .env — that fixed it for me.')
-    await page.getByRole('button', { name: /post answer|submit|answer/i }).last().click().catch(() => {})
-    await page.waitForTimeout(900)
-  }
-  check('Q&A: page still stable after interaction', (await page.locator('body').innerText()).length > 200)
-  await ctx.close()
-})
-
 /* ---------------- 10. Membership ---------------- */
 await block('Membership', async () => {
   const { ctx, page } = await newPage('student')

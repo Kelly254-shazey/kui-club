@@ -153,39 +153,6 @@ export interface Idea {
   status: 'open' | 'matched' | 'closed'
 }
 
-/* ---------------- Q&A ---------------- */
-export interface AnswerComment {
-  id: string
-  author: string
-  body: string
-  createdAt: string
-}
-
-export interface Answer {
-  id: string
-  body: string
-  author: Contributor
-  answeredAt: string
-  votes: number
-  accepted: boolean
-  comments: AnswerComment[]
-}
-
-export interface Question {
-  id: string
-  title: string
-  body: string
-  author: Contributor
-  askedAt: string
-  votes: number
-  views: number
-  tags: string[]
-  course: string
-  answered: boolean
-  category: string
-  answers: Answer[]
-}
-
 /* ---------------- Groups ---------------- */
 export interface GroupMember {
   name: string
@@ -327,7 +294,7 @@ export interface AdminUser {
 
 export interface ReportItem {
   id: string
-  type: 'resource' | 'project' | 'question' | 'comment' | 'thread' | 'user'
+  type: 'resource' | 'project' | 'comment' | 'thread' | 'user'
   title: string
   reporter: string
   reason: string

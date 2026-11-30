@@ -6,7 +6,7 @@ const OUT = './.smoke'
 fs.mkdirSync(OUT, { recursive: true })
 
 const publicRoutes = [
-  '/', '/resources', '/resources/r_01', '/projects', '/projects/p_01', '/questions', '/questions/q_01',
+  '/', '/resources', '/resources/r_01', '/projects', '/projects/p_01', 
   '/groups', '/groups/g_01', '/events', '/events/e_01', '/ideas', '/forums', '/forums/t_01',
   '/discord', '/discord/recordings', '/search?q=react', '/offline',
   '/signin', '/signup', '/verify-email', '/forgot-password', '/reset-password', '/pending-approval',
@@ -14,7 +14,7 @@ const publicRoutes = [
 ]
 
 const studentRoutes = [
-  '/dashboard', '/resources/upload', '/projects/new', '/projects/p_01/edit', '/questions/ask',
+  '/dashboard', '/resources/upload', '/projects/new', '/projects/p_01/edit',
   '/notifications', '/membership', '/profile', '/settings', '/moderation', '/my/reports',
   '/groups/g_01/manage', '/admin', '/admin/users', '/admin/payments', '/admin/reports',
   '/admin/audit', '/admin/settings',

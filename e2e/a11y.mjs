@@ -5,7 +5,7 @@ import path from 'node:path'
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5173'
 const axeSource = fs.readFileSync(path.resolve('node_modules/axe-core/axe.min.js'), 'utf8')
 
-const routes = ['/', '/resources', '/projects', '/questions', '/groups', '/events', '/discord', '/discord/recordings', '/search?q=react', '/signup', '/signin', '/404']
+const routes = ['/', '/resources', '/projects', '/groups', '/events', '/discord', '/discord/recordings', '/search?q=react', '/signup', '/signin', '/404']
 const appRoutes = ['/dashboard', '/notifications', '/profile', '/settings', '/membership', '/admin']
 
 const browser = await chromium.launch()

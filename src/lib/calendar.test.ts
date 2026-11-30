@@ -44,8 +44,8 @@ describe('googleCalendarUrl()', () => {
   })
 
   it('escapes separators in the title instead of breaking the query string', () => {
-    const tricky = googleCalendarUrl({ ...event, title: 'Q&A: React & Node, part 2' })
-    expect(new URL(tricky).searchParams.get('text')).toBe('Q&A: React & Node, part 2')
+    const tricky = googleCalendarUrl({ ...event, title: 'Workshop: React & Node, part 2' })
+    expect(new URL(tricky).searchParams.get('text')).toBe('Workshop: React & Node, part 2')
   })
 })
 

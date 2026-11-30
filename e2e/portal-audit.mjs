@@ -5,9 +5,9 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5174'
 const OUT = '/tmp/pw/audit'
 fs.mkdirSync(OUT, { recursive: true })
 
-const PUBLIC = ['/', '/resources', '/projects', '/questions', '/groups', '/events', '/ideas', '/forums', '/discord', '/discord/recordings', '/search?q=react']
+const PUBLIC = ['/', '/resources', '/projects', '/groups', '/events', '/ideas', '/forums', '/discord', '/discord/recordings', '/search?q=react']
 const AUTH = ['/signin', '/signup', '/forgot-password', '/reset-password', '/verify-email', '/pending-approval']
-const APP = ['/dashboard', '/notifications', '/membership', '/profile', '/settings', '/my/reports', '/moderation', '/resources/upload', '/projects/new', '/questions/ask']
+const APP = ['/dashboard', '/notifications', '/membership', '/profile', '/settings', '/my/reports', '/moderation', '/resources/upload', '/projects/new']
 const ADMIN = ['/admin', '/admin/users', '/admin/payments', '/admin/reports', '/admin/events', '/admin/audit', '/admin/settings']
 
 const groups = [

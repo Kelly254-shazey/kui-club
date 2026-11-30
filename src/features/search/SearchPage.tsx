@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, FileText, FolderKanban, MessageCircleQuestion, Search, Users, Video, Calendar } from 'lucide-react'
+import { ArrowRight, FileText, FolderKanban, Search, Users, Video, Calendar } from 'lucide-react'
 import { api } from '@/api'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchBox } from '@/components/ui/Field'
@@ -24,7 +24,6 @@ export default function SearchPage() {
   const groups: { key: string; label: string; icon: typeof FileText; items: Hit[]; href: (id: string) => string }[] = [
     { key: 'resources', label: 'Resources', icon: FileText, items: data?.resources ?? [], href: (id: string) => `/resources/${id}` },
     { key: 'projects', label: 'Projects', icon: FolderKanban, items: data?.projects ?? [], href: (id: string) => `/projects/${id}` },
-    { key: 'questions', label: 'Questions', icon: MessageCircleQuestion, items: data?.questions ?? [], href: (id: string) => `/questions/${id}` },
     { key: 'groups', label: 'Groups', icon: Users, items: data?.groups ?? [], href: (id: string) => `/groups/${id}` },
     { key: 'events', label: 'Events', icon: Calendar, items: data?.events ?? [], href: (id: string) => `/events/${id}` },
     { key: 'recordings', label: 'Recordings', icon: Video, items: data?.recordings ?? [], href: () => '/discord/recordings' },
@@ -37,7 +36,7 @@ export default function SearchPage() {
       <PageHeader
         eyebrow="Search"
         title="Search KUI"
-        description="Search across resources, projects, questions, groups, events and recordings. Results respect what you are allowed to see."
+        description="Search across resources, projects, groups, events and recordings. Results respect what you are allowed to see."
       />
 
       <div className="browse-toolbar" style={{ marginBottom: 16 }}>

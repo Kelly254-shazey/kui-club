@@ -71,7 +71,7 @@ export default function ForumsPage() {
       {data && data.length > 0 && (
         <div className="stack" style={{ marginTop: 20 }}>
           {data.map((thread) => (
-            <article key={thread.id} className="qa-item" style={{ alignItems: 'center' }}>
+            <article key={thread.id} className="forum-list-item" style={{ alignItems: 'center' }}>
               <div style={{ flex: 'none' }}>
                 <Avatar name={thread.author} tone={thread.avatarTone} />
               </div>
@@ -85,11 +85,11 @@ export default function ForumsPage() {
                   <span className="tag">{thread.category}</span>
                   {thread.locked && <span className="badge badge-outline">Locked</span>}
                 </div>
-                <h2 className="qa-title">
+                <h2 className="forum-list-title">
                   <a href={`/forums/${thread.id}`}>{thread.title}</a>
                 </h2>
-                <p className="qa-excerpt">{thread.body}</p>
-                <div className="qa-foot">
+                <p className="forum-list-excerpt">{thread.body}</p>
+                <div className="forum-list-foot">
                   <span>{thread.author}</span>
                   <span>· {timeAgo(thread.createdAt)}</span>
                   <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 4 }}>

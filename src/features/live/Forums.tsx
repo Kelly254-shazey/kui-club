@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { http } from '@/api/http'
+import { formatHttpError, http } from '@/api/http'
 import { useAuth } from '@/auth/AuthContext'
+import { useForumLive } from '@/realtime/LiveUpdates'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -17,22 +18,24 @@ function Pagination({ page, last, setPage }: { page: number; last: number; setPa
 }
 export function ForumList() {
   const { isAuthenticated, can } = useAuth()
+  const live = useForumLive()
   const [page, setPage] = useState(1)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
-  const list = useQuery({ queryKey: ['laravel', 'forum', page], queryFn: () => http.get<Paginator<Thread>>(`/discussions/forum?page=${page}`), enabled: isAuthenticated })
+  const list = useQuery({ queryKey: ['laravel', 'forum', page], queryFn: () => http.get<Paginator<Thread>>(`/discussions/forum?page=${page}`), enabled: isAuthenticated, refetchInterval: 30000, refetchOnWindowFocus: true })
   async function create(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
     try {
       const response = await http.post<{ data: { thread_id: number } }>('/discussions/threads', { thread_type: 'forum', thread_title: title, thread_description: description || null })
       navigate(`/forums/${response.data.thread_id}`)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not create the discussion.') }
+    } catch (err) { setError(formatHttpError(err, 'Could not create the discussion.')) }
     finally { setBusy(false) }
   }
   return <div className="container page"><PageHeader title="Club forums" description="Discuss ideas with other club members." />
+    {isAuthenticated && <p className="hint">{live ? 'Live updates connected.' : 'Updates refresh automatically.'}</p>}
     {!isAuthenticated && <Button to="/signin">Sign in to view discussions</Button>}
     {list.isLoading && <Skeleton style={{ height: 100 }} />}
     {list.error && <ErrorState title="Could not load discussions" message={list.error instanceof Error ? list.error.message : undefined} onRetry={() => void list.refetch()} />}
@@ -47,22 +50,24 @@ export function ForumList() {
 export function ForumDetail() {
   const { id = '' } = useParams()
   const { isAuthenticated, can } = useAuth()
+  const live = useForumLive()
   const [page, setPage] = useState(1)
   const [body, setBody] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const client = useQueryClient()
-  const posts = useQuery({ queryKey: ['laravel', 'forum-posts', id, page], queryFn: () => http.get<Paginator<Post>>(`/discussions/threads/${encodeURIComponent(id)}/posts?page=${page}`), enabled: isAuthenticated && Boolean(id) })
+  const posts = useQuery({ queryKey: ['laravel', 'forum-posts', id, page], queryFn: () => http.get<Paginator<Post>>(`/discussions/threads/${encodeURIComponent(id)}/posts?page=${page}`), enabled: isAuthenticated && Boolean(id), refetchInterval: 30000, refetchOnWindowFocus: true })
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setMessage(''); setError('')
     try {
       await http.post(`/discussions/threads/${encodeURIComponent(id)}/posts`, { post_body: body })
       setBody(''); setMessage('Your reply was submitted.'); await client.invalidateQueries({ queryKey: ['laravel', 'forum-posts', id] })
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not submit your reply.') }
+    } catch (err) { setError(formatHttpError(err, 'Could not submit your reply.')) }
     finally { setBusy(false) }
   }
   return <div className="container page"><Link to="/forums">← Club forums</Link><PageHeader title="Discussion" />
+    {isAuthenticated && <p className="hint">{live ? 'Live updates connected.' : 'Updates refresh automatically.'}</p>}
     {!isAuthenticated && <Button to="/signin">Sign in to view this discussion</Button>}
     {posts.isLoading && <Skeleton style={{ height: 100 }} />}
     {posts.error && <ErrorState title="Could not load this discussion" message={posts.error instanceof Error ? posts.error.message : undefined} onRetry={() => void posts.refetch()} />}

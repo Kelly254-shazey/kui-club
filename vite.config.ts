@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
     // Preview environments proxy through a rotating *.e2b.app host; allow any host
     // rather than hard-coding one preview origin.
     allowedHosts: true,
-    proxy: { '/api': { target: env.LARAVEL_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: true } },
+    proxy: { '/api': { target: env.LARAVEL_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: true }, '/app': { target: env.REVERB_ORIGIN || 'http://127.0.0.1:8080', ws: true, changeOrigin: false } },
   },
   }
 })

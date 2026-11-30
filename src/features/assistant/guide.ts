@@ -97,15 +97,6 @@ const INTENTS: Intent[] = [
     }),
   },
   {
-    id: 'qna',
-    keywords: ['question', 'questions', 'ask', 'answer', 'stuck', 'help me', 'error', 'bug', 'q&a', 'qna'],
-    reply: () => ({
-      text: 'Q&A is the fastest way to get unstuck — ask with your code, and members answer. Sorting by “most answered” finds the good threads.',
-      actions: [go('Ask a question', '/questions/ask'), go('Read Q&A', '/questions')],
-      suggestions: ['Browse projects', 'Find a group'],
-    }),
-  },
-  {
     id: 'membership',
     keywords: ['membership', 'member', 'premium', 'pay', 'fee', 'subscribe', 'card', 'mpesa', 'price'],
     reply: () => ({
@@ -146,7 +137,7 @@ const INTENTS: Intent[] = [
     reply: (id) => ({
       text: id.signedIn
         ? `Welcome${id.name ? `, ${id.name}` : ''}. Three places do most of the work: resources for study material, projects for what people built, and events for what is coming up.`
-        : 'Start with the public pages — resources, projects, Q&A and events are all open. Sign in when you want to save anything or join a group.',
+        : 'Start with the public pages — resources, projects and events are all open. Sign in when you want to save anything or join a group.',
       actions: [
         go('Academic resources', '/resources'),
         go('Projects', '/projects'),
@@ -233,7 +224,7 @@ export function greeting(identity: GuideIdentity): Reply {
     }
   }
   return {
-    text: 'Hello — I can show you around KUI. Resources, projects, Q&A and events are open to everyone; sign in when you want to save anything.',
+    text: 'Hello — I can show you around KUI. Resources, projects and events are open to everyone; sign in when you want to save anything.',
     suggestions: ['Show me around', 'Where are past papers?', 'What is on this week?', 'How do I join?'],
   }
 }

@@ -1,19 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import {
   ArrowRight,
-  Calendar,
   FileText,
   FolderKanban,
-  MessageCircleQuestion,
   Search,
   Sparkles,
   Users,
   Video,
 } from 'lucide-react'
-import { api } from '@/api'
 import { cn } from '@/lib/cn'
 
 interface PaletteContextValue {
@@ -65,30 +61,23 @@ interface ResultItem {
 }
 
 const QUICK_LINKS: ResultItem[] = [
-  { key: 'q1', href: '/dashboard', title: 'Dashboard', subtitle: 'Your activity and shortcuts', group: 'Quick links', icon: <Sparkles size={17} /> },
+  { key: 'q1', href: '/dashboard', title: 'Dashboard', subtitle: 'Your shortcuts', group: 'Quick links', icon: <Sparkles size={17} /> },
   { key: 'q2', href: '/resources', title: 'Academic resources', subtitle: 'Notes, past papers and tutorials', group: 'Quick links', icon: <FileText size={17} /> },
   { key: 'q3', href: '/projects', title: 'Project showcase', subtitle: 'Student builds and demos', group: 'Quick links', icon: <FolderKanban size={17} /> },
-  { key: 'q4', href: '/questions', title: 'Questions & answers', subtitle: 'Ask and learn together', group: 'Quick links', icon: <MessageCircleQuestion size={17} /> },
   { key: 'q5', href: '/discord', title: 'Discord coding nights', subtitle: 'Upcoming sessions and recordings', group: 'Quick links', icon: <Video size={17} /> },
-  { key: 'q6', href: '/membership', title: 'Membership', subtitle: 'Plans, status and history', group: 'Quick links', icon: <Users size={17} /> },
+  { key: 'q6', href: '/membership', title: 'Membership', subtitle: 'Available plans', group: 'Quick links', icon: <Users size={17} /> },
 ]
 
 function Palette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
-  const [debounced, setDebounced] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(query), 220)
-    return () => window.clearTimeout(timer)
-  }, [query])
-
-  useEffect(() => {
     setActiveIndex(0)
-  }, [debounced])
+  }, [query])
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -101,78 +90,10 @@ function Palette({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  const { data } = useQuery({
-    queryKey: ['global-search', debounced],
-    queryFn: () => api.search(debounced),
-    enabled: debounced.trim().length > 1,
-    staleTime: 60_000,
-  })
-
-  const results = useMemo<ResultItem[]>(() => {
-    if (debounced.trim().length < 2) return QUICK_LINKS
-    const out: ResultItem[] = []
-    data?.resources.forEach((r) =>
-      out.push({
-        key: `r-${r.id}`,
-        href: `/resources/${r.id}`,
-        title: r.title,
-        subtitle: `${r.courseCode} · ${r.type}`,
-        group: 'Resources',
-        icon: <FileText size={17} />,
-      }),
-    )
-    data?.projects.forEach((p) =>
-      out.push({
-        key: `p-${p.id}`,
-        href: `/projects/${p.id}`,
-        title: p.title,
-        subtitle: p.tagline,
-        group: 'Projects',
-        icon: <FolderKanban size={17} />,
-      }),
-    )
-    data?.questions.forEach((q) =>
-      out.push({
-        key: `q-${q.id}`,
-        href: `/questions/${q.id}`,
-        title: q.title,
-        subtitle: `${q.answers.length} answer${q.answers.length === 1 ? '' : 's'} · ${q.course}`,
-        group: 'Questions',
-        icon: <MessageCircleQuestion size={17} />,
-      }),
-    )
-    data?.groups.forEach((g) =>
-      out.push({
-        key: `g-${g.id}`,
-        href: `/groups/${g.id}`,
-        title: g.name,
-        subtitle: g.description,
-        group: 'Groups',
-        icon: <Users size={17} />,
-      }),
-    )
-    data?.events.forEach((e) =>
-      out.push({
-        key: `e-${e.id}`,
-        href: `/events/${e.id}`,
-        title: e.title,
-        subtitle: e.venue,
-        group: 'Events',
-        icon: <Calendar size={17} />,
-      }),
-    )
-    data?.recordings.forEach((r) =>
-      out.push({
-        key: `v-${r.id}`,
-        href: '/discord/recordings',
-        title: r.title,
-        subtitle: `${r.topic} · ${r.duration}`,
-        group: 'Recordings',
-        icon: <Video size={17} />,
-      }),
-    )
-    return out
-  }, [data, debounced])
+  const results = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    return QUICK_LINKS.filter(item => `${item.title} ${item.subtitle ?? ''}`.toLowerCase().includes(term))
+  }, [query])
 
   const grouped = useMemo(() => {
     const map = new Map<string, ResultItem[]>()
@@ -218,7 +139,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Search KUI">
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Find a page">
         <div className="palette-input">
           <Search size={19} />
           <input
@@ -226,8 +147,8 @@ function Palette({ onClose }: { onClose: () => void }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Search resources, projects, questions, groups…"
-            aria-label="Search KUI"
+            placeholder="Find a page…"
+            aria-label="Find a page"
             aria-controls="palette-results"
           />
           <button type="button" className="kbd" onClick={onClose} aria-label="Close search" style={{ cursor: 'pointer' }}>
@@ -239,10 +160,11 @@ function Palette({ onClose }: { onClose: () => void }) {
           {grouped.length === 0 && (
             <div className="palette-empty">
               <Search size={20} />
-              <p>No results for “{debounced}”.</p>
-              <span className="dim">Try a course code, a technology or a topic.</span>
+              <p>No pages found for “{query}”.</p>
+              <span className="dim">This searches navigation links, not platform content.</span>
             </div>
           )}
+          <p className="dim" style={{ padding: '8px 14px' }}>Find pages here. Content search is not connected yet.</p>
           {grouped.map(([group, items]) => (
             <div key={group} className="palette-group">
               <div className="palette-group-label">{group}</div>
@@ -281,7 +203,7 @@ function Palette({ onClose }: { onClose: () => void }) {
             <span className="kbd">↵</span> open
           </span>
           <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <Sparkles size={13} /> KUI search
+            <Sparkles size={13} /> Page navigation
           </span>
         </div>
       </div>

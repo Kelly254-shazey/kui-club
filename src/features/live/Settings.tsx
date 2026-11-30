@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { http, UNAUTHORIZED_EVENT } from '@/api/http'
+import { formatHttpError, http, UNAUTHORIZED_EVENT } from '@/api/http'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -26,7 +26,9 @@ function SettingsForms({ data }: { data: ProfileData }) {
   const client = useQueryClient()
   const navigate = useNavigate()
   async function save(event: FormEvent, section: 'profile' | 'preferences' | 'password') {
-    event.preventDefault(); setError(''); setMessage(''); setBusy(section)
+    event.preventDefault(); setError(''); setMessage('')
+    if (section === 'password' && password !== confirmation) { setError('Passwords do not match.'); return }
+    setBusy(section)
     try {
       if (section === 'profile') await http.patch('/users/profile', { first_name: first, last_name: last, bio: bio || null })
       if (section === 'preferences') await http.patch('/users/preferences', { email_notifications_enabled: email, in_app_notifications_enabled: inApp, digest_frequency: digest, timezone_name: timezone })
@@ -38,7 +40,7 @@ function SettingsForms({ data }: { data: ProfileData }) {
       }
       await client.invalidateQueries({ queryKey: ['laravel', 'profile'] })
       setMessage(section === 'profile' ? 'Profile saved.' : 'Preferences saved.')
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not save your changes.') }
+    } catch (err) { setError(formatHttpError(err, 'Could not save your changes.')) }
     finally { setBusy('') }
   }
   return <>
@@ -53,7 +55,7 @@ function SettingsForms({ data }: { data: ProfileData }) {
       <label><input type="checkbox" checked={email} onChange={e => setEmail(e.target.checked)} /> Email notifications</label>
       <label><input type="checkbox" checked={inApp} onChange={e => setInApp(e.target.checked)} /> In-app notifications</label>
       <Field label="Digest frequency" htmlFor="settings-digest"><Select id="settings-digest" value={digest} onChange={e => setDigest(e.target.value)}><option value="immediate">Immediate</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="none">None</option></Select></Field>
-      <Field label="Time zone" htmlFor="settings-timezone"><Input id="settings-timezone" required maxLength={64} value={timezone} onChange={e => setTimezone(e.target.value)} /></Field>
+      <Field label="Time zone" htmlFor="settings-timezone" hint="Use an IANA time zone, such as Africa/Nairobi."><Input id="settings-timezone" required maxLength={64} value={timezone} onChange={e => setTimezone(e.target.value)} /></Field>
       <div><Button type="submit" disabled={Boolean(busy)} loading={busy === 'preferences'}>Save preferences</Button></div>
     </form> : <p>Notification preferences are not configured for this account.</p>}
     <form className="card card-pad-lg stack" onSubmit={event => void save(event, 'password')}><h2 className="h3">Change password</h2><p className="muted">You will be signed out after changing your password.</p>

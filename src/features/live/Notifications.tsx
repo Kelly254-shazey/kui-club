@@ -13,7 +13,7 @@ export default function Notifications() {
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
   const client = useQueryClient()
-  const inbox = useQuery({ queryKey: ['laravel', 'notifications', page], queryFn: () => http.get<Inbox>(`/notifications?page=${page}`) })
+  const inbox = useQuery({ queryKey: ['laravel', 'notifications', page], queryFn: () => http.get<Inbox>(`/notifications?page=${page}`), refetchInterval: 30000, refetchOnWindowFocus: true })
   async function markRead(id?: number) {
     setActionError(''); setBusy(true)
     try {

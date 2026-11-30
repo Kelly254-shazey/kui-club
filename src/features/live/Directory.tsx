@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { useAuth } from '@/auth/AuthContext'
+import { formatHttpError } from '@/api/http'
 import { getDirectoryItem, listDirectory, registerForEvent, requestGroupJoin, requestIdeaCollaboration, type DirectoryKind } from '@/api/laravel'
 
 const labels: Record<DirectoryKind, string> = { resources: 'Academic resources', projects: 'Projects', groups: 'Coding groups', ideas: 'Project ideas', events: 'Upcoming events' }
@@ -18,7 +19,7 @@ export function Directory({ kind }: { kind: DirectoryKind }) {
   const [page, setPage] = useState(1)
   const { isAuthenticated } = useAuth()
   const needsSignIn = kind === 'projects' && !isAuthenticated
-  const { data, error, isLoading, refetch } = useQuery({ queryKey: ['laravel', kind, page], queryFn: () => listDirectory(kind, page), enabled: !needsSignIn })
+  const { data, error, isLoading, refetch } = useQuery({ queryKey: ['laravel', kind, page], queryFn: () => listDirectory(kind, page), enabled: !needsSignIn, refetchInterval: 30000, refetchOnWindowFocus: true })
   return <div className="container page">
     <PageHeader title={labels[kind]} description={needsSignIn ? 'Sign in to view projects; the Laravel project routes require authentication.' : 'Information provided by the club platform.'} />
     {needsSignIn && <Button to="/signin">Sign in to view projects</Button>}
@@ -43,17 +44,19 @@ export function DirectoryDetail({ kind }: { kind: DirectoryKind }) {
   const [result, setResult] = useState('')
   const [actionError, setActionError] = useState('')
   const [working, setWorking] = useState(false)
-  const { data, error, isLoading, refetch } = useQuery({ queryKey: ['laravel', kind, id], queryFn: () => getDirectoryItem(kind, id), enabled: Boolean(id) })
+  const needsSignIn = kind === 'projects' && !isAuthenticated
+  const { data, error, isLoading, refetch } = useQuery({ queryKey: ['laravel', kind, id], queryFn: () => getDirectoryItem(kind, id), enabled: Boolean(id) && !needsSignIn, refetchInterval: 30000, refetchOnWindowFocus: true })
   const send = async () => {
     setWorking(true); setActionError(''); setResult('')
     try {
       if (kind === 'events') { const response = await registerForEvent(id); setResult(`Registration status: ${response.data.registration_status}.`) }
       if (kind === 'groups') { const response = await requestGroupJoin(id, message); setResult(`Join request status: ${response.data.status}.`) }
       if (kind === 'ideas') { const response = await requestIdeaCollaboration(id, message); setResult(`Collaboration request status: ${response.data.request_status}.`) }
-    } catch (err) { setActionError(err instanceof Error ? err.message : 'Request failed.') }
+    } catch (err) { setActionError(formatHttpError(err, 'Request failed.')) }
     finally { setWorking(false) }
   }
   return <div className="container page"><Link to={`/${kind}`}>← {labels[kind]}</Link>
+    {needsSignIn && <div style={{ marginTop: 20 }}><Button to="/signin">Sign in to view projects</Button></div>}
     {isLoading && <Skeleton style={{ height: 100, marginTop: 20 }} />}
     {error && <ErrorState title="Could not load details" message={error instanceof Error ? error.message : undefined} onRetry={() => refetch()} />}
     {data && <><PageHeader title={text(data[titles[kind]])} description={text(data[descriptions[kind]])} />

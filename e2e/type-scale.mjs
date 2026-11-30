@@ -4,7 +4,7 @@
 import { chromium } from 'playwright'
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5173'
-const routes = ['/', '/projects', '/resources', '/events', '/groups', '/questions']
+const routes = ['/', '/projects', '/resources', '/events', '/groups']
 const browser = await chromium.launch()
 
 for (const width of [320, 390]) {

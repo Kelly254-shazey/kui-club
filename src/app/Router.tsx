@@ -46,8 +46,6 @@ export function AppRouter() {
           <Route path="resources/:id" element={page(<DirectoryDetail kind="resources" />)} />
           <Route path="projects" element={page(<Directory kind="projects" />)} />
           <Route path="projects/:id" element={page(<DirectoryDetail kind="projects" />)} />
-          <Route path="questions" element={page(<Unavailable />)} />
-          <Route path="questions/:id" element={page(<Unavailable />)} />
           <Route path="groups" element={page(<Directory kind="groups" />)} />
           <Route path="groups/:id" element={page(<DirectoryDetail kind="groups" />)} />
           <Route path="events" element={page(<Directory kind="events" />)} />
@@ -64,11 +62,11 @@ export function AppRouter() {
         {/* ---------------- Auth ---------------- */}
         <Route element={<GuestOnly><AuthLayout /></GuestOnly>}>
           <Route path="signin" element={page(<SignIn />)} />
-          <Route path="signup" element={page(<Account mode="register" />)} />
-          <Route path="verify-email" element={page(<Account mode="verify" />)} />
-          <Route path="resend-verification" element={page(<Account mode="resend" />)} />
-          <Route path="forgot-password" element={page(<Account mode="forgot" />)} />
-          <Route path="reset-password" element={page(<Account mode="reset" />)} />
+          <Route path="signup" element={page(<Account key="register" mode="register" />)} />
+          <Route path="verify-email" element={page(<Account key="verify" mode="verify" />)} />
+          <Route path="resend-verification" element={page(<Account key="resend" mode="resend" />)} />
+          <Route path="forgot-password" element={page(<Account key="forgot" mode="forgot" />)} />
+          <Route path="reset-password" element={page(<Account key="reset" mode="reset" />)} />
           <Route path="pending-approval" element={page(<Unavailable />)} />
         </Route>
 
@@ -78,7 +76,6 @@ export function AppRouter() {
           <Route path="resources/upload" element={page(<Unavailable />)} />
           <Route path="projects/new" element={page(<Unavailable />)} />
           <Route path="projects/:id/edit" element={page(<Unavailable />)} />
-          <Route path="questions/ask" element={page(<Unavailable />)} />
           <Route path="notifications" element={page(<Notifications />)} />
           <Route path="membership" element={page(<Membership />)} />
           <Route path="profile" element={page(<Profile />)} />

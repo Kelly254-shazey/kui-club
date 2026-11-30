@@ -89,12 +89,11 @@ export default function MyReports() {
         <div className="card card-pad-lg">
           <h2 className="h3" style={{ marginBottom: 8 }}>Report something else</h2>
           <p className="dim" style={{ fontSize: '0.8rem' }}>
-            Use the Report button on any resource, project, question or comment. Choose a reason and add context.
+            Use the Report button on any resource, project or comment. Choose a reason and add context.
           </p>
           <div className="row" style={{ marginTop: 12 }}>
             <Button to="/resources" variant="secondary" size="sm">Browse resources</Button>
             <Button to="/projects" variant="ghost" size="sm">Projects</Button>
-            <Button to="/questions" variant="ghost" size="sm">Q&amp;A</Button>
           </div>
         </div>
       </div>

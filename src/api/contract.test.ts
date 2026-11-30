@@ -3,7 +3,7 @@ import { api, ApiNotAvailableError } from './index'
 
 describe('unintegrated UI services', () => {
   it('fails closed without returning a fabricated list', async () => {
-    await expect(api.questions.list()).rejects.toMatchObject({ name: 'ApiNotAvailableError', method: 'questions.list' })
+    await expect(api.resources.list()).rejects.toMatchObject({ name: 'ApiNotAvailableError', method: 'resources.list' })
   })
   it('preserves the full method name', async () => {
     await expect(api.admin.stats()).rejects.toMatchObject({ method: 'admin.stats' })
