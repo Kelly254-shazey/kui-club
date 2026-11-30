@@ -140,8 +140,8 @@ export default function Auth({
           <p>A community for computing students to learn, share knowledge, build projects and collaborate.</p>
           <div className="authfeatures">
             <div><CheckCircle2 size={17} /> Learning resources</div>
-            <div><CheckCircle2 size={17} /> Student innovation</div>
             <div><CheckCircle2 size={17} /> Collaboration & community</div>
+            <div><CheckCircle2 size={17} /> Student innovation</div>
           </div>
         </div>
         <div className="authvisualfoot">Computing & Informatics Club · KUI</div>
@@ -180,7 +180,7 @@ export default function Auth({
                   <button type="button" onClick={() => setShow((current) => !current)} aria-label="Toggle password visibility">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
                 </div>
               </label>
-              {mode === 'register' && (
+              {(mode === 'register' || mode === 'reset') && (
                 <label>Confirm password
                   <div className="passwordinput">
                     <input type={show ? 'text' : 'password'} value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" />
