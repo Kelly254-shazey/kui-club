@@ -256,7 +256,7 @@ function CollectionView({ page, query }: { page: WorkspacePage; query: string })
     </form>}
     {loading && <div className="workspace-empty">Loading from the KUI API…</div>}
     {!loading && error && <div className="workspace-api-error" role="alert">{error}</div>}
-    {!loading && !error && !filtered.length && <div className="workspace-empty"><Search size={24} /><h3>No matching content</h3><p>New and published {page} will appear here when available.</p></div>}
+    {!loading && !error && !filtered.length && <div className="workspace-empty"><Search size={24} /><h3>{query.trim() ? 'Item not found' : 'No matching content'}</h3><p>{query.trim() ? `“${query.trim()}” does not match any available items.` : `New and published ${page} will appear here when available.`}</p></div>}
     {!loading && !error && filtered.length > 0 && <div className="workspace-card-grid">{filtered.map((item) => <article className="workspace-record-card" key={item.id}>
       <div className="record-topline"><span className="record-type">{String(item.category || page.toUpperCase())}</span><span className="record-state">{String(item.status || 'Published')}</span></div>
       <h3>{String(item.title || item.name || 'KUI community update')}</h3><p>{String(item.description || 'Details will be shared soon.')}</p>

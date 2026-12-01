@@ -162,6 +162,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .workspace-search input{min-width:0;width:100%;border:0;outline:0;background:transparent;color:var(--ws-ink);font-size:10px}
 .workspace-role-badge{background:var(--ws-soft);color:#2563eb;border-radius:18px;padding:7px 10px;font-size:9px;font-weight:800}
 .workspace-bell i{position:absolute;right:5px;top:5px;width:7px;height:7px;background:#e26d52;border-radius:50%}
+.quickcard,.itemcard{transition:transform .35s ease,border-color .35s ease}
 .workspace-content{max-width:1420px;margin:0 auto;padding:34px clamp(18px,4vw,55px)}
 .workspace-welcome{padding:30px;background:#10243e;color:white;border-radius:9px;display:flex;justify-content:space-between;align-items:center;gap:20px;position:relative;overflow:hidden}
 .workspace-welcome:after{content:"";position:absolute;width:250px;height:250px;border:1px solid #3b82f633;border-radius:50%;right:10%;top:-110px;box-shadow:0 0 0 35px #3b82f610,0 0 0 70px #3b82f608}
@@ -179,7 +180,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .workspace-stat-card small{color:var(--ws-muted);font-size:9px}.workspace-stat-card strong{font:700 22px Manrope,sans-serif}.workspace-stat-card em{font-style:normal;color:#2563eb;font-size:8px}
 .workspace-section-heading h2{font:700 20px Manrope,sans-serif;margin:7px 0 15px}
 .workspace-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.workspace-shortcut{min-height:110px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;position:relative;padding:15px;background:var(--ws-panel);border:1px solid var(--ws-line);border-radius:7px;color:var(--ws-ink);text-decoration:none;font-size:10px}
+.workspace-shortcut{min-height:110px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;position:relative;padding:15px;background:var(--ws-panel);border:1px solid var(--ws-line);border-radius:7px;color:var(--ws-ink);text-decoration:none;font-size:10px;transition:transform .35s ease,border-color .35s ease}
 .workspace-shortcut:hover{border-color:#3b82f6;transform:translateY(-2px)}
 .workspace-shortcut>span{width:31px;height:31px;display:grid;place-items:center;border-radius:6px;color:#2563eb;background:var(--ws-soft)}
 .workspace-shortcut>svg{position:absolute;right:13px;top:13px;color:var(--ws-muted)}
