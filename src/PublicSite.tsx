@@ -76,6 +76,9 @@ export default function PublicSite({ page }: { page: PublicPage }) {
             <BrandLogo className="public-logo-image" />
             <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
           </Link>
+          <nav className="public-footer-links" aria-label="Footer navigation">
+            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)}>{label}</Link>)}
+          </nav>
           <p>Building an inclusive technology community at Kibabii University.</p>
           <div className="public-socials"><Link to="/contact" aria-label="Contact KUI"><Mail size={18} /></Link><Link to="/projects" aria-label="Explore club projects"><Code2 size={18} /></Link><Link to="/events" aria-label="Explore club events"><CalendarDays size={18} /></Link></div>
         </div>

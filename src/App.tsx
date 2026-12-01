@@ -75,6 +75,11 @@ function pageForPath(path: string): WorkspacePage {
 export default function App() {
   const { user, loading } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+
   if (loading) return <div className="auth-loading">Loading your KUI workspace…</div>;
 
   return (
