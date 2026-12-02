@@ -8,8 +8,10 @@ import { Link } from 'react-router-dom';
 import BrandLogo from './components/BrandLogo';
 import { collections, communityApi, domainAApi, recordApi, type ApiRecord, type ResourceRecord } from './api/endpoints';
 import { ApiError, apiPost } from './api/client';
+import { toggleClubEventRegistration, useClubEvents } from './community/eventStore';
 
 type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact' | 'qna';
+const publicResourceCategories = ['Lecture notes', 'Past papers', 'Journals', 'Tutorials', 'Practicals', 'Video tutorial'];
 
 const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/', label: 'Home' },
@@ -21,6 +23,7 @@ const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/membership', label: 'Membership' },
   { to: '/contact', label: 'Contact' },
 ];
+const publicHeaderLinks = publicLinks.filter(({ to }) => to !== '/about');
 
 export default function PublicSite({ page }: { page: PublicPage }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -34,8 +37,8 @@ export default function PublicSite({ page }: { page: PublicPage }) {
   }, [dark]);
 
   useEffect(() => {
-    if (page !== 'events' && page !== 'projects') return;
-    const collection = page === 'events' ? collections.events : collections.projects;
+    if (page !== 'projects') return;
+    const collection = collections.projects;
     void recordApi.list(collection)
       .then((response) => setItems(Array.isArray(response) ? response : response.results))
       .catch((error: unknown) => setLoadError(error instanceof ApiError ? error.message : 'Unable to load content.'));
@@ -52,7 +55,8 @@ export default function PublicSite({ page }: { page: PublicPage }) {
           {menuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
         <nav id="public-main-nav" className={menuOpen ? 'public-links open' : 'public-links'} aria-label="Main navigation">
-          {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
+          {publicHeaderLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
+          <Link to="/about" onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === 'About' ? 'current' : ''}`}>About</Link>
           <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => setDark((value) => !value)}>{dark ? 'Light' : 'Dark'}</button>
           <Link className="public-login" to="/login">Log in</Link>
           <Link className="public-join" to="/register">Join the club <ArrowRight size={15} /></Link>
@@ -185,13 +189,24 @@ function HomePage() {
 function PublicResourceCatalog() {
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<ResourceRecord[]>([]);
-  const [count, setCount] = useState<number>();
   const [hasNext, setHasNext] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
+
+  const visibleItems = items
+    .filter((item) => category === 'all' || String(item.category || '').trim().toLowerCase() === category.toLowerCase())
+    .sort((left, right) => {
+      const leftDate = Date.parse(String(left.created_at || ''));
+      const rightDate = Date.parse(String(right.created_at || ''));
+      const leftTime = Number.isFinite(leftDate) ? leftDate : 0;
+      const rightTime = Number.isFinite(rightDate) ? rightDate : 0;
+      return sortOrder === 'newest' ? rightTime - leftTime : leftTime - rightTime;
+    });
 
   useEffect(() => {
     let active = true;
@@ -205,7 +220,6 @@ function PublicResourceCatalog() {
           const status = String(item.status || '').toLowerCase();
           return !status || ['published', 'approved', 'public', 'active'].includes(status);
         }));
-        setCount(Array.isArray(response) ? response.length : response.count);
         setHasNext(!Array.isArray(response) && Boolean(response.next));
       })
       .catch((caught: unknown) => {
@@ -230,31 +244,28 @@ function PublicResourceCatalog() {
   };
 
   return <section className="public-resource-page">
-    <header className="public-resource-hero">
-      <span className="public-kicker"><span /> A · LEARNING &amp; PROJECT WORK</span>
-      <h1>Find the material<br />that moves you <em>forward.</em></h1>
-      <p>Browse public KUI learning resources. Search results and secure downloads are provided by the KUI API; private files are never exposed as public storage paths.</p>
-      <div className="public-resource-flow">
-        <span><Search size={15} />Search published resources</span><ArrowRight size={14} />
-        <span><ShieldCheck size={15} />API checks access</span><ArrowRight size={14} />
-        <span><HardDrive size={15} />Signed download link</span>
-      </div>
-    </header>
     <div className="public-resource-content">
-      <div className="public-resource-heading"><div><span className="public-eyebrow">RESOURCE LIBRARY</span><h2>Explore shared learning</h2><p>{count === undefined ? 'Published materials available to visitors.' : `${count} published resources available`}</p></div><Link to="/app/resources"><CloudUpload size={15} /> Upload a resource <ArrowUpRight size={14} /></Link></div>
+      <form className="public-resource-search" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(query.trim()); }}>
+        <label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
+        <select aria-label="Filter resources by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
+          <option value="all">All categories</option>
+          {publicResourceCategories.map((resourceCategory) => <option key={resourceCategory} value={resourceCategory}>{resourceCategory}</option>)}
+        </select>
+        <select aria-label="Sort resources" value={sortOrder} onChange={(event) => { setSortOrder(event.target.value === 'oldest' ? 'oldest' : 'newest'); setPage(1); }}>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+        <button className="public-join" type="submit">Search</button>
+      </form>
       <aside className="public-resource-contribute">
         <div><span className="public-eyebrow">SHARE LEARNING MATERIAL</span><h3>Have notes, tutorials, or practicals to share?</h3><p>Members can upload lecture notes, past papers, journals, tutorials, practicals, video tutorials, or share an external learning link. Add a title, type, course and description so others can find it. Submissions are checked before publication.</p><small>Accepted files: PDF, DOC/DOCX, PPT/PPTX, MP4, PNG, JPG/JPEG, WEBP · Maximum 25 MB</small></div>
         <Link to="/app/resources"><CloudUpload size={16} /> Upload learning material</Link>
       </aside>
-      <form className="public-resource-search" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(query.trim()); }}>
-        <label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
-        <button className="public-join" type="submit">Search</button>
-      </form>
       {actionError && <p className="public-resource-error" role="alert">{actionError}</p>}
       {error && <div className="public-empty"><BookOpen /><h2>Resources are temporarily unavailable.</h2><p>{error}</p></div>}
       {loading && <div className="public-empty"><p>Loading public resources from KUI…</p></div>}
-      {!loading && !error && items.length === 0 && <div className="public-empty"><BookOpen /><h2>No public resources found.</h2><p>Try a different search, or upload learning material for review. Published uploads will appear here.</p><Link className="public-resource-empty-link" to="/app/resources"><CloudUpload size={15} /> Upload a resource</Link></div>}
-      {!loading && !error && items.length > 0 && <div className="public-resource-grid">{items.map((item) => {
+      {!loading && !error && visibleItems.length === 0 && <div className="public-empty"><BookOpen /><h2>{items.length === 0 ? 'No public resources found.' : 'No resources match this category.'}</h2><p>Try another search or category, or upload learning material for review.</p><Link className="public-resource-empty-link" to="/app/resources"><CloudUpload size={15} /> Upload a resource</Link></div>}
+      {!loading && !error && visibleItems.length > 0 && <div className="public-resource-grid">{visibleItems.map((item) => {
         const link = (() => {
           try {
             const parsed = new URL(String(item.external_url || ''));
@@ -370,14 +381,8 @@ function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; i
   const labels = { events: ['UPCOMING AT KUI', 'Events & workshops', 'Get together, learn something new and make it happen.'], projects: ['MADE BY OUR COMMUNITY', 'Student projects', 'The ideas, experiments and collaborations our members bring to life.'] } as const;
   const [eyebrow, heading, intro] = labels[page];
   const [filter, setFilter] = useState(page === 'events' ? 'All events' : 'All projects');
-  const fallbackEvents: ApiRecord[] = [
-    { id: 13,'title':'Build Weekend: Campus Hackathon','category':'Hackathon','description':'A three-day build weekend for practical solutions to follow student and community needs.','date':'13 Mar','time':'9:00 AM','location':'Kibabii University','status':'Scheduled' },
-    { id: 20,'title':'Getting Started with Git & GitHub','category':'Workshop','description':'Learn version control, collaborative workflows and how to contribute to open-source projects.','date':'20 Mar','time':'2:00 PM','location':'Computing Lab 2, Kibabii University','status':'Scheduled' },
-    { id: 27,'title':'Tech Careers: From Campus to Industry','category':'Talk','description':'A realistic conversation about internships, interviews and finding your path.','date':'27 Mar','time':'3:00 PM','location':'Main Auditorium, Kibabii University','status':'Updated' },
-    { id: 3,'title':'Community Code & Coffee','category':'Meetup','description':'Meet fellow makers, share a project and find the right people to build alongside.','date':'3 Apr','time':'10:00 AM','location':'Student Centre, Kibabii University','status':'Scheduled' },
-    { id: 10,'title':'Practical Web Accessibility','category':'Workshop','description':'Make digital experiences more inclusive with practical front-end techniques.','date':'10 Apr','time':'1:00 PM','location':'Computing Lab 1, Kibabii University','status':'Scheduled' },
-    { id: 17,'title':'Data for Good: Project Showcase','category':'Talk','description':'This showcase has been completed. View lessons learned and project outcomes.','date':'17 Apr','time':'2:00 PM','location':'Multipurpose Hall, Kibabii University','status':'Cancelled' },
-  ];
+  const [query, setQuery] = useState('');
+  const events = useClubEvents();
   const fallbackProjects: ApiRecord[] = [
     { id: 'campus','title':'CampusConnect','category':'Web App','description':'A student-built platform for discovering campus resources, information and events.','tags':['React','TypeScript','Firebase'] },
     { id: 'shamba','title':'ShambaSmart','category':'Data & AI','description':'Helping new simple data tools give smallholders useful support for crop decisions.','tags':['Python','Data','Machine Learning'] },
@@ -386,17 +391,16 @@ function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; i
     { id: 'code','title':'CodeTribe','category':'Developer Tools','description':'A peer-learning project with coding challenges and collaborative spaces.','tags':['React','Node','TypeScript'] },
     { id: 'eco','title':'EcoTrack','category':'Sustainability','description':'A campus sustainability tracker for monitoring usage and encouraging greener habits.','tags':['IoT','Python','Data'] },
   ];
-  const source = items;
-  const filtered = source.filter((item) => filter.startsWith('All') || String(item.category || '').toLowerCase().includes(filter.toLowerCase().replace(/s$/,'')));
+  const filteredProjects = items.filter((item) => filter.startsWith('All') || String(item.category || '').toLowerCase().includes(filter.toLowerCase().replace(/s$/,'')));
 
   if (page === 'projects') {
     return (
       <section className="project-public-page">
         <div className="project-public-hero"><div><span className="public-kicker"><span /> THE KUI PROJECT SHOWCASE</span><h1>Made by students.<br /><em>Built for impact.</em></h1><p>Discover what the Kibabii University Computing and Informatics Club is creating—from useful campus tools to bold ideas.</p><div><Link className="project-hero-button" to="/register">Explore projects <ArrowRight size={16} /></Link><Link className="project-hero-secondary" to="/register">Have something to share? <ArrowUpRight size={15} /></Link></div></div><div className="project-hero-art"><span /><span /><span /><div><i /><i /><i /><i /></div><b><Code2 size={16} /> Create together</b></div></div>
-        <div className="project-gallery"><div className="project-gallery-heading"><div><h2>Explore the gallery</h2><p>Ideas, experiments and solutions from the student community.</p></div><span>{filtered.length} projects</span></div>
+        <div className="project-gallery"><div className="project-gallery-heading"><div><h2>Explore the gallery</h2><p>Ideas, experiments and solutions from the student community.</p></div><span>{filteredProjects.length} projects</span></div>
           <div className="project-gallery-toolbar"><label><Search size={15} /><input placeholder="Search projects, creators or technologies…" /></label><button>All categories <span>⌄</span></button><button>Newest first <span>⌄</span></button></div>
-          <div className="project-card-grid">{filtered.map((item, index) => {
-            const accent = ['#3b82f6','#60a5fa','#efb56d','#6d8fef','#a28bd7','#818cf8'][index % 6];
+          <div className="project-card-grid">{filteredProjects.map((item, index) => {
+            const accent = ['#20c997','#48d5a5','#efb56d','#36b98b','#6a9f85','#6a9f85'][index % 6];
             return <article className="project-public-card" key={item.id}><div className="project-card-preview" style={{ '--preview-accent': accent } as CSSProperties}><div className="project-window"><span /><span /><span /><i /><i /></div><b>{String(item.category || 'Community')}</b></div><div className="project-card-body"><div><span>{String(item.category || 'PROJECT')}</span><small>{String(index % 2 ? 'Applied app' : 'Campus title')}</small></div><h3>{String(item.title || item.name)}</h3><p>{String(item.description || 'A practical student project with room to grow.')}</p><div className="project-card-tags">{(item.tags || ['React','TypeScript','Community']).map((tag) => <span key={tag}>{tag}</span>)}</div><div className="project-card-meta"><span>{String(index % 2 ? 'DB · Daniel Beru' : 'AW · Amina Wanjiku')}</span><small>★ {(4.5 + (index % 4) * 0.1).toFixed(1)} · {12 + index * 4}</small></div><Link to="/projects">View project <ArrowUpRight size={14} /></Link></div></article>;
           })}</div>
         </div>
@@ -405,16 +409,28 @@ function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; i
     );
   }
 
-  const eventChips = ['All events','Workshops','Hackathons','Talks','Meetups','Upcoming'];
+  const eventChips = ['All events','Hackathons','Seminars','Talks','Workshops','Coding nights','Meetups','Indoor','Outdoor','Upcoming'];
+  const filteredEvents = events.filter((event) => {
+    const searchText = `${event.title} ${event.description} ${event.category} ${event.format} ${event.location}`.toLowerCase();
+    const matchesSearch = searchText.includes(query.trim().toLowerCase());
+    const normalizedFilter = filter.toLowerCase().replace(/s$/, '');
+    const matchesFilter = filter === 'All events'
+      || (filter === 'Upcoming'
+        ? event.status !== 'Cancelled' && new Date(`${event.date}T${event.time || '23:59'}:00`).getTime() >= Date.now()
+        : filter === 'Indoor' || filter === 'Outdoor'
+          ? event.format === filter
+          : event.category.toLowerCase() === normalizedFilter);
+    return matchesSearch && matchesFilter;
+  });
   return (
     <section className="event-public-page">
-      <div className="event-public-hero"><div><span className="public-kicker"><span /> KUI COMMUNITY EVENTS</span><h1>Where ideas<br />come together.</h1><p>Find your people, learn something new and build the next challenge from the KUI community.</p></div><div className="event-feature-card"><img src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=700&q=85" alt="" /><span>FEATURED EVENT</span><h3>Build Weekend: Campus Hackathon</h3><p><MapPin size={12} /> Engineering Lab · Kibabii University</p><p><Clock size={12} /> 6:00 PM · 13 Mar 2027</p></div></div>
-      <div className="event-explore"><div className="event-explore-heading"><div><span className="public-eyebrow">THE EVENT LINEUP</span><h2>Explore what’s happening</h2><p>Find your next opportunity to learn, collaborate and meet the community.</p></div><label><Search size={14} /><input placeholder="Search events, topics, places…" /></label></div><div className="event-filter-row"><span>Showing {filtered.length} events</span><div>{eventChips.map((chip) => <button key={chip} className={filter === chip ? 'active' : ''} onClick={() => setFilter(chip)}>{chip}</button>)}</div></div>
-        <div className="event-card-grid">{filtered.map((item) => {
-          const dateParts = String(item.date || '13 Mar').split(' ');
-          const eventCategory = String(item.category || 'Workshop');
-          return <article className="event-public-card" key={item.id}><div className="event-public-image"><img src={`https://images.unsplash.com/photo-${eventCategory === 'Talk' ? '1521737604893-d14cc237f11d' : eventCategory === 'Meetup' ? '1531482615713-2afd69097998' : eventCategory === 'Hackathon' ? '1517245386807-bb43f82c33c4' : '1522202176988-66273c2fd55f'}?auto=format&fit=crop&w=700&q=82`} alt="" /><span className="event-date-card"><b>{dateParts[0] || '13'}</b><small>{dateParts[1] || 'MAR'}</small></span></div><div className="event-public-body"><div><span>{eventCategory}</span><small>{String(item.status || 'Scheduled')}</small></div><h3>{String(item.title || item.name)}</h3><p>{String(item.description || 'A practical opportunity to learn and meet your community.')}</p><div><p><Clock size={12} />{String(item.time || '10:00 AM')}</p><p><MapPin size={12} />{String(item.location || 'Kibabii University')}</p></div><Link to="/register">View event &amp; registration <ArrowUpRight size={14} /></Link></div></article>;
-        })}</div>
+      <div className="event-explore"><div className="event-explore-heading"><div><span className="public-eyebrow">THE EVENT LINEUP</span><h2>Explore what’s happening</h2><p>Find your next opportunity to learn, collaborate and meet the community.</p></div><label><Search size={14} /><input aria-label="Search events" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search events, topics, places…" /></label></div><div className="event-filter-row"><span>Showing {filteredEvents.length} events</span><div>{eventChips.map((chip) => <button key={chip} type="button" className={filter === chip ? 'active' : ''} aria-pressed={filter === chip} onClick={() => setFilter(chip)}>{chip}</button>)}</div></div>
+        {filteredEvents.length ? <div className="event-card-grid">{filteredEvents.map((event) => {
+          const date = new Date(`${event.date}T00:00:00`);
+          const dateParts = [new Intl.DateTimeFormat('en', { day: '2-digit' }).format(date), new Intl.DateTimeFormat('en', { month: 'short' }).format(date).toUpperCase()];
+          const imageId = event.category === 'Hackathon' ? '1517245386807-bb43f82c33c4' : event.category === 'Talk' || event.category === 'Seminar' ? '1521737604893-d14cc237f11d' : event.format === 'Outdoor' ? '1531482615713-2afd69097998' : '1522202176988-66273c2fd55f';
+          return <article className="event-public-card" key={event.id}><div className="event-public-image"><img src={`https://images.unsplash.com/photo-${imageId}?auto=format&fit=crop&w=700&q=82`} alt="" /><span className="event-date-card"><b>{dateParts[0]}</b><small>{dateParts[1]}</small></span></div><div className="event-public-body"><div><span>{event.category}</span><small>{event.status}</small></div><h3>{event.title}</h3><p>{event.description}</p><div><p><Clock size={12} />{event.time}</p><p><MapPin size={12} />{event.format} · {event.location}</p></div><div className="event-public-register"><small>{event.registrations} registered</small><button className="event-register-button" onClick={() => toggleClubEventRegistration(event.id)} disabled={event.status === 'Cancelled' && !event.registered}>{event.status === 'Cancelled' && !event.registered ? 'Cancelled' : event.registered ? 'Cancel registration' : 'Register'}</button></div></div></article>;
+        })}</div> : <div className="event-empty-state">No events match these filters. Try another category or search.</div>}
       </div>
     </section>
   );

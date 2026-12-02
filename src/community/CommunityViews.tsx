@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { CalendarDays, MessageCircle, MessagesSquare, Plus, Search, Send, Users } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { communityApi, type ApiRecord, type CollectionResponse, type KuiUser } from '../api/endpoints';
+import { cancelClubEvent, createClubEvent, eventCategories, eventFormats, toggleClubEventRegistration, updateClubEvent, useClubEvents } from './eventStore';
 
 function itemsFrom<T>(response: CollectionResponse<T>): T[] {
   return Array.isArray(response) ? response : response.results;
@@ -146,23 +147,36 @@ export function GroupsView({ user }: { user: KuiUser }) {
 }
 
 export function EventsView({ user }: { user: KuiUser }) {
-  const [items, setItems] = useState<ApiRecord[]>([]);
+  const items = useClubEvents();
   const [search, setSearch] = useState('');
-  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', category: 'Workshop', date: '', time: '', location: '' });
-  const reload = () => void communityApi.events.list(search, 1).then((response) => setItems(itemsFrom(response))).catch((caught) => setError(errorText(caught, 'Unable to load events.')));
-  useEffect(reload, [search]);
-  const submit = async (event: FormEvent) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState({ title: '', description: '', category: 'Workshop' as typeof eventCategories[number], format: 'Indoor' as typeof eventFormats[number], date: '', time: '', location: '' });
+  const canManage = ['Admin', 'Super Admin', 'Leader'].includes(user.role);
+  const filtered = items.filter((event) => `${event.title} ${event.description} ${event.category} ${event.format} ${event.location}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const clearForm = () => {
+    setForm({ title: '', description: '', category: 'Workshop', format: 'Indoor', date: '', time: '', location: '' });
+    setEditingId(null);
+  };
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    try { await communityApi.events.create(form); setShowForm(false); reload(); }
-    catch (caught) { setError(errorText(caught, 'Unable to publish event.')); }
+    if (editingId) {
+      updateClubEvent(editingId, form);
+      setNotice('Event updated in this frontend preview.');
+    } else {
+      createClubEvent(form);
+      setNotice('Event published in this frontend preview.');
+    }
+    clearForm();
+    setShowForm(false);
   };
   return <CommunityShell title="Events & announcements" eyebrow="C · CLUB OPERATIONS" description="Discover, publish and register for club activities." user={user} search={search} setSearch={setSearch}>
-    {['Admin', 'Super Admin', 'Leader'].includes(user.role) && <button className="workspace-primary-button" onClick={() => setShowForm((value) => !value)}><Plus size={15} />Create event</button>}
-    {showForm && <form className="workspace-create-form" onSubmit={submit}><label>Event title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label><label>Description<textarea rows={3} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label><div className="domain-form-grid"><label>Category<select value={form.category} onChange={(event) => setForm((value) => ({ ...value, category: event.target.value }))}><option>Workshop</option><option>Hackathon</option><option>Talk</option><option>Meetup</option><option>Coding night</option></select></label><label>Date<input type="date" value={form.date} onChange={(event) => setForm((value) => ({ ...value, date: event.target.value }))} required /></label><label>Time<input type="time" value={form.time} onChange={(event) => setForm((value) => ({ ...value, time: event.target.value }))} required /></label><label>Location<input value={form.location} onChange={(event) => setForm((value) => ({ ...value, location: event.target.value }))} required /></label></div><button className="workspace-primary-button">Publish event</button></form>}
-    {error && <div className="workspace-api-error">{error}</div>}
-    <div className="workspace-card-grid">{items.map((event) => <article className="workspace-record-card" key={event.id}><div className="record-topline"><span className="record-type">{String(event.category || 'EVENT')}</span><span className="record-state">{String(event.status || 'Scheduled')}</span></div><h3>{String(event.title || event.name)}</h3><p>{String(event.description)}</p><div className="record-actions"><button onClick={async () => { try { await communityApi.events.register(event.id); setError('Event registration confirmed.'); } catch (caught) { setError(errorText(caught, 'Unable to register.')); } }}><CalendarDays size={14} />Register</button><button onClick={async () => { try { await communityApi.events.cancelRegistration(event.id); setError('Event registration cancelled.'); } catch (caught) { setError(errorText(caught, 'Unable to cancel registration.')); } }}>Cancel</button></div></article>)}</div>
+    {canManage && <button className="workspace-primary-button" onClick={() => { const opening = !showForm; setShowForm(opening); clearForm(); setNotice(''); }}><Plus size={15} />Create event</button>}
+    {showForm && <form className="workspace-create-form" onSubmit={submit}><label>Event title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label><label>Description<textarea rows={3} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label><div className="domain-form-grid"><label>Category<select value={form.category} onChange={(event) => setForm((value) => ({ ...value, category: event.target.value as typeof eventCategories[number] }))}>{eventCategories.map((category) => <option key={category}>{category}</option>)}</select></label><label>Activity setting<select value={form.format} onChange={(event) => setForm((value) => ({ ...value, format: event.target.value as typeof eventFormats[number] }))}>{eventFormats.map((format) => <option key={format}>{format}</option>)}</select></label><label>Date<input type="date" value={form.date} onChange={(event) => setForm((value) => ({ ...value, date: event.target.value }))} required /></label><label>Time<input type="time" value={form.time} onChange={(event) => setForm((value) => ({ ...value, time: event.target.value }))} required /></label><label>Location<input value={form.location} onChange={(event) => setForm((value) => ({ ...value, location: event.target.value }))} required /></label></div><p className="workspace-form-hint">Changes are kept in this frontend preview session.</p><div><button className="workspace-secondary-button" type="button" onClick={() => { setShowForm(false); clearForm(); }}>Cancel</button><button className="workspace-primary-button">{editingId ? 'Save changes' : 'Publish event'}</button></div></form>}
+    {notice && <p className="workspace-notice" role="status">{notice}</p>}
+    {!filtered.length && <div className="workspace-empty"><CalendarDays size={24} /><h3>{search.trim() ? 'No matching events' : 'No events available'}</h3><p>{search.trim() ? 'Try another search.' : 'Create an event to add it to the preview.'}</p></div>}
+    <div className="workspace-card-grid">{filtered.map((event) => <article className="workspace-record-card" key={event.id}><div className="record-topline"><span className="record-type">{event.category} · {event.format}</span><span className="record-state">{event.status}</span></div><h3>{event.title}</h3><p>{event.description}</p><p>{event.date} · {event.time} · {event.location}</p><p>{event.registrations} registered</p><div className="record-actions"><button disabled={event.status === 'Cancelled' && !event.registered} onClick={() => { toggleClubEventRegistration(event.id); setNotice(event.registered ? 'Registration cancelled in this preview.' : 'Registration saved in this preview.'); }}><CalendarDays size={14} />{event.status === 'Cancelled' && !event.registered ? 'Event cancelled' : event.registered ? 'Cancel registration' : 'Register'}</button>{canManage && <><button onClick={() => { setForm({ title: event.title, description: event.description, category: event.category, format: event.format, date: event.date, time: event.time, location: event.location }); setEditingId(event.id); setShowForm(true); setNotice(''); }}>Edit</button><button disabled={event.status === 'Cancelled'} onClick={() => { cancelClubEvent(event.id); setNotice('Event cancelled in this preview.'); }}>Cancel event</button></>}</div></article>)}</div>
   </CommunityShell>;
 }
 
