@@ -85,3 +85,13 @@ export function toggleClubEventRegistration(id: string) {
   } : item);
   notify();
 }
+
+export function registerClubEvent(id: string) {
+  const event = events.find((item) => item.id === id);
+  if (!event || event.status === 'Cancelled' || event.registered) return false;
+  events = events.map((item) => item.id === id
+    ? { ...item, registered: true, registrations: item.registrations + 1 }
+    : item);
+  notify();
+  return true;
+}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowUpRight, Bell, BookOpen, CalendarDays, CheckCircle2, ChevronRight,
-  Code2, Download, GraduationCap, Home, Lightbulb, MessageCircle, MessagesSquare, Plus,
+  Code2, Download, GraduationCap, Home, Lightbulb, MessagesSquare, Plus,
   Search, Settings, Shield, UserCircle, Users,
 } from 'lucide-react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -17,10 +17,11 @@ import {
   type ApiCollection, type ApiRecord, type KuiUser, type UserRole,
 } from './api/endpoints';
 import { useAuth } from './context/AuthContext';
-import { EventsView, ForumsView, GroupsView, QnaView, ReportsView } from './community/CommunityViews';
+import { EventsView, ForumsView, GroupsView, ReportsView } from './community/CommunityViews';
+import { registerClubEvent } from './community/eventStore';
 
 type WorkspacePage =
-  | 'home' | 'library' | 'projects' | 'ideas' | 'qna' | 'forums' | 'groups'
+  | 'home' | 'library' | 'projects' | 'ideas' | 'forums' | 'groups'
   | 'events' | 'membership' | 'notifications' | 'profile' | 'moderation' | 'admin' | 'settings';
 
 const workspaceNav: WorkspaceNavItem[] = [
@@ -28,7 +29,6 @@ const workspaceNav: WorkspaceNavItem[] = [
   { id: 'library', label: 'Resource library', path: '/app/resources', icon: BookOpen },
   { id: 'projects', label: 'Project showcase', path: '/app/projects', icon: Code2 },
   { id: 'ideas', label: 'Project ideas', path: '/app/ideas', icon: Lightbulb },
-  { id: 'qna', label: 'Academic Q&A', path: '/app/questions', icon: MessageCircle },
   { id: 'forums', label: 'Forums', path: '/app/forums', icon: MessagesSquare },
   { id: 'groups', label: 'Coding groups', path: '/app/groups', icon: Users },
   { id: 'events', label: 'Events', path: '/app/events', icon: CalendarDays },
@@ -45,7 +45,6 @@ const details: Record<WorkspacePage, { title: string; description: string }> = {
   library: { title: 'Academic resource library', description: 'Find lecture notes, past papers and shared learning materials.' },
   projects: { title: 'Project showcase', description: 'Explore projects built by students across the KUI community.' },
   ideas: { title: 'Project ideas', description: 'Share opportunities and find the collaborators to build them.' },
-  qna: { title: 'Academic Q&A', description: 'Ask a question, share knowledge and learn from your peers.' },
   forums: { title: 'Forums', description: 'Take part in course, technology and club discussions.' },
   groups: { title: 'Coding groups & teams', description: 'Find study circles, hackathon teams and project groups.' },
   events: { title: 'Events & announcements', description: 'Discover club activities and reserve your place.' },
@@ -58,7 +57,6 @@ const details: Record<WorkspacePage, { title: string; description: string }> = {
 };
 
 const collectionsForPage: Partial<Record<WorkspacePage, ApiCollection>> = {
-  qna: collections.questions,
   forums: collections.forums,
   groups: collections.groups,
   events: collections.events,
@@ -89,7 +87,6 @@ export default function App() {
       <Route path="/resources" element={<PublicSite page="resources" />} />
       <Route path="/events" element={<PublicSite page="events" />} />
       <Route path="/projects" element={<PublicSite page="projects" />} />
-      <Route path="/qna" element={<PublicSite page="qna" />} />
       <Route path="/membership" element={<PublicSite page="membership" />} />
       <Route path="/contact" element={<PublicSite page="contact" />} />
       <Route path="/login" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="login" />} />
@@ -105,9 +102,18 @@ export default function App() {
 function AuthRoute({ mode }: { mode: 'login' | 'register' | 'verify' | 'reset' }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const requestedPath = (location.state as { from?: { pathname?: unknown } } | null)?.from?.pathname;
+  const routeState = location.state as { from?: { pathname?: unknown }; registerEventId?: unknown } | null;
+  const requestedPath = routeState?.from?.pathname;
+  const registerEventId = typeof routeState?.registerEventId === 'string' ? routeState.registerEventId : '';
   const destination = typeof requestedPath === 'string' && /^\/app(?:\/|$)/.test(requestedPath) ? requestedPath : '/app';
-  return <Auth initialMode={mode} onAuthenticated={() => navigate(destination, { replace: true })} />;
+  return <Auth initialMode={mode} pendingEventRegistration={Boolean(registerEventId)} onAuthenticated={() => {
+    if (registerEventId) {
+      registerClubEvent(registerEventId);
+      navigate('/events', { replace: true });
+      return;
+    }
+    navigate(destination, { replace: true });
+  }} />;
 }
 
 function Workspace({ user }: { user: KuiUser }) {
@@ -148,7 +154,6 @@ function Workspace({ user }: { user: KuiUser }) {
             <Route path="resources" element={<ResourceLibraryView query={query} user={user} />} />
             <Route path="projects" element={<ProjectShowcaseView query={query} user={user} />} />
             <Route path="ideas" element={<ProjectIdeasView query={query} user={user} />} />
-            <Route path="questions" element={<QnaView user={user} />} />
             <Route path="forums" element={<ForumsView user={user} />} />
             <Route path="groups" element={<><GroupsView user={user} />{['Leader', 'Admin', 'Super Admin'].includes(user.role) && <GroupReviewPanel />}</>} />
             <Route path="events" element={<EventsView user={user} />} />
@@ -171,7 +176,7 @@ function Dashboard({ user }: { user: KuiUser }) {
     <section className="workspace-welcome"><div><span className="workspace-eyebrow">WELCOME TO YOUR COMMUNITY</span><h2>Hi {user.name}, let’s make something matter.</h2><p>Learn with peers, explore opportunities and build at your own pace.</p></div><Link className="workspace-primary-button" to="/app/projects">Explore projects <ArrowUpRight size={16} /></Link></section>
     <div className="workspace-stat-grid"><WorkspaceStat icon={BookOpen} label="Resources" endpoint="/resources/" /><WorkspaceStat icon={Code2} label="Projects" endpoint="/projects/" /><WorkspaceStat icon={Users} label="Coding groups" endpoint="/groups/" /><WorkspaceStat icon={CalendarDays} label="Upcoming events" endpoint="/events/" /></div>
     <div className="workspace-section-heading"><div><span className="workspace-eyebrow">GET INVOLVED</span><h2>Choose your next step</h2></div></div>
-    <div className="workspace-shortcuts">{workspaceNav.slice(1, 9).map(({ id, label, path, icon: Icon }) => <Link className="workspace-shortcut" key={id} to={path}><span><Icon size={20} /></span><b>{label}</b><ArrowUpRight size={16} /></Link>)}</div>
+    <div className="workspace-shortcuts">{workspaceNav.slice(1, 8).map(({ id, label, path, icon: Icon }) => <Link className="workspace-shortcut" key={id} to={path}><span><Icon size={20} /></span><b>{label}</b><ArrowUpRight size={16} /></Link>)}</div>
   </>;
 }
 
@@ -271,7 +276,6 @@ function CollectionView({ page, query }: { page: WorkspacePage; query: string })
         {page === 'events' && <button onClick={() => void recordApi.action(collection, item.id, 'register').then(() => setNotice('Event registration submitted.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Registration failed.'))}>Register <ArrowUpRight size={14} /></button>}
         {page === 'projects' && <button onClick={() => void recordApi.action(collection, item.id, 'rate').then(() => setNotice('Rating saved.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Rating failed.'))}>Rate project <ArrowUpRight size={14} /></button>}
         {page === 'ideas' && <button onClick={() => void recordApi.action(collection, item.id, 'collaborate').then(() => setNotice('Collaboration request sent.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Request failed.'))}>Request collaboration <ArrowUpRight size={14} /></button>}
-        {page === 'qna' && <button onClick={() => void recordApi.action(collection, item.id, 'answers').then(() => setNotice('Answer submitted.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to submit your answer.'))}>Answer question <ArrowUpRight size={14} /></button>}
         {page === 'forums' && <button onClick={() => void recordApi.action(collection, item.id, 'replies').then(() => setNotice('Reply submitted.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to submit your reply.'))}>Reply to thread <ArrowUpRight size={14} /></button>}
         {page === 'notifications' && <button onClick={() => void recordApi.markRead(item.id).then(reload).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to update notification.'))}>Mark read <ArrowUpRight size={14} /></button>}
         {page === 'library' && <button onClick={() => void apiGet<{ download_url: string }>(`/resources/${item.id}/download/`).then(({ download_url }) => window.open(download_url, '_blank', 'noopener,noreferrer')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to download resource.'))}><Download size={14} /> Download</button>}

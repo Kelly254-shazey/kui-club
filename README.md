@@ -16,7 +16,7 @@ In development, configure the backend to allow the Vite origin via CORS. Request
 
 - Public: `/`, `/about`, `/resources`, `/events`, `/projects`, `/membership`, `/contact`
 - Auth: `/login`, `/register`
-- Member workspace: `/app` with resource library, projects, ideas, Q&A, forums, groups, events, membership, notifications, profile, reports and settings
+- Member workspace: `/app` with resource library, projects, ideas, forums, groups, events, membership, notifications, profile, reports and settings
 - Restricted operations: `/app/admin` (Admin and Super Admin UI roles)
 
 ## API contract adapter
@@ -27,8 +27,8 @@ All API paths are centralized in `src/api/endpoints.ts`; the fetch/JWT implement
 - `GET /resources/?search=…&page=…` (public catalog; only published/approved content should be returned to guests), `POST /resources/` or `POST /resources/upload/`, `GET /resources/:id/download/` (returns an API-authorized `download_url`), `POST /resources/:id/report/`
 - `GET|POST /projects/`, `PATCH /projects/:id/`, `POST /projects/:id/rate/`, `GET|POST /projects/:id/comments/`
 - `GET|POST /ideas/`, `POST /ideas/:id/collaborate/`, `GET /ideas/:id/collaboration-requests/`, `POST /ideas/:id/collaboration-requests/:requestId/decision/`
-- `GET|POST /questions/`, `/forums/threads/`, `/groups/`, `/events/`, `/reports/`
-- Item workflows use `POST /questions/:id/answers/`, `/forums/threads/:id/replies/`, `/groups/:id/join/`, `/events/:id/register/`, `/projects/:id/rate/`, and `/ideas/:id/collaborate/`
+- `GET|POST /forums/threads/`, `/groups/`, `/events/`, `/reports/`
+- Item workflows use `POST /forums/threads/:id/replies/`, `/groups/:id/join/`, `/events/:id/register/`, `/projects/:id/rate/`, and `/ideas/:id/collaborate/`
 - Leader review: `GET /groups/join-requests/`, `POST /groups/join-requests/:id/{approve|reject}/`
 - `GET /notifications/`, `PATCH /notifications/:id/`, `POST /notifications/read-all/`
 - `GET /membership/plans/`, `GET /membership/status/`, `POST /payments/checkout/`, `GET /payments/verify/?reference=...`

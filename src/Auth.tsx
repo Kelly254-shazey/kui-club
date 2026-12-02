@@ -10,9 +10,11 @@ type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
 export default function Auth({
   onAuthenticated,
   initialMode = 'login',
+  pendingEventRegistration = false,
 }: {
   onAuthenticated: (name: string) => void;
   initialMode?: AuthMode;
+  pendingEventRegistration?: boolean;
 }) {
   const { login, register } = useAuth();
   const [mode, setMode] = useState<AuthMode>(initialMode);
@@ -151,7 +153,9 @@ export default function Auth({
           <div className="eyebrow">STUDENT COMMUNITY PORTAL</div>
           <h2>{mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your KUI account' : mode === 'forgot' ? 'Recover access' : mode === 'reset' ? 'Choose a new password' : 'Verify your email'}</h2>
           <p className="authsub">
-            {mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : 'Confirm the verification link from your university email.'}
+            {pendingEventRegistration && (mode === 'login' || mode === 'register')
+              ? mode === 'register' ? 'Create your account first. You will be registered for this event after sign-up.' : 'Sign in or create an account to finish registering for this event.'
+              : mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : 'Confirm the verification link from your university email.'}
           </p>
           {mode === 'register' && (
             <>

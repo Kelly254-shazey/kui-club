@@ -128,7 +128,6 @@ export const collections = {
     itemAction: (id, action) => `/projects/${id}/${action}/`,
   },
   ideas: { list: '/ideas/', create: '/ideas/', itemAction: (id, action) => `/ideas/${id}/${action}/` },
-  questions: { list: '/questions/', create: '/questions/', itemAction: (id, action) => `/questions/${id}/${action}/` },
   forums: { list: '/forums/threads/', create: '/forums/threads/', itemAction: (id, action) => `/forums/threads/${id}/${action}/` },
   groups: { list: '/groups/', create: '/groups/', itemAction: (id, action) => `/groups/${id}/${action}/` },
   events: { list: '/events/', create: '/events/', itemAction: (id, action) => `/events/${id}/${action}/` },
@@ -169,16 +168,6 @@ export const adminApi = {
 };
 
 export const communityApi = {
-  questions: {
-    list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/questions/', search, page)),
-    create: (data: { title: string; body: string; category: string; tags: string[] }) =>
-      apiPost<ApiRecord>('/questions/', data),
-    answers: (id: number | string) =>
-      apiGet<CollectionResponse<ApiRecord>>(`/questions/${id}/answers/`),
-    addAnswer: (id: number | string, body: string) =>
-      apiPost<ApiRecord>(`/questions/${id}/answers/`, { body }),
-  },
   forums: {
     list: (search: string, page: number) =>
       apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/forums/threads/', search, page)),

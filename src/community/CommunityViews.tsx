@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarDays, MessageCircle, MessagesSquare, Plus, Search, Send, Users } from 'lucide-react';
+import { CalendarDays, MessagesSquare, Plus, Search, Users } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { communityApi, type ApiRecord, type CollectionResponse, type KuiUser } from '../api/endpoints';
 import { cancelClubEvent, createClubEvent, eventCategories, eventFormats, toggleClubEventRegistration, updateClubEvent, useClubEvents } from './eventStore';
@@ -31,68 +31,6 @@ function CommunityShell({
     {setSearch && <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search || ''} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}…`} /></label></div>}
     {children}
   </section>;
-}
-
-export function QnaView({ user }: { user: KuiUser }) {
-  const [items, setItems] = useState<ApiRecord[]>([]);
-  const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', body: '', category: 'General', tags: '' });
-
-  const reload = () => {
-    setLoading(true);
-    void communityApi.questions.list(search, 1)
-      .then((response) => setItems(itemsFrom(response)))
-      .catch((caught) => setError(errorText(caught, 'Unable to load questions.')))
-      .finally(() => setLoading(false));
-  };
-  useEffect(reload, [search]);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError('');
-    try {
-      await communityApi.questions.create({
-        title: form.title.trim(),
-        body: form.body.trim(),
-        category: form.category,
-        tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
-      });
-      setForm({ title: '', body: '', category: 'General', tags: '' });
-      setShowForm(false);
-      reload();
-    } catch (caught) {
-      setError(errorText(caught, 'Unable to post this question.'));
-    }
-  };
-
-  return <CommunityShell title="Academic Q&A" eyebrow="B · COMMUNITY & TEAMS" description="Ask questions, preserve authorship and learn from the community." user={user} search={search} setSearch={setSearch}>
-    <button className="workspace-primary-button" onClick={() => setShowForm((value) => !value)}><Plus size={15} />Ask a question</button>
-    {showForm && <form className="workspace-create-form" onSubmit={submit}>
-      <label>Question title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label>
-      <label>Details<textarea rows={4} value={form.body} onChange={(event) => setForm((value) => ({ ...value, body: event.target.value }))} required /></label>
-      <div className="domain-form-grid"><label>Category<select value={form.category} onChange={(event) => setForm((value) => ({ ...value, category: event.target.value }))}><option>General</option><option>Programming</option><option>Databases</option><option>Networking</option><option>Cybersecurity</option><option>Data Science</option></select></label><label>Tags<input value={form.tags} onChange={(event) => setForm((value) => ({ ...value, tags: event.target.value }))} placeholder="React, algorithms" /></label></div>
-      <button className="workspace-primary-button" type="submit">Publish question</button>
-    </form>}
-    {error && <div className="workspace-api-error">{error}</div>}
-    {loading ? <div className="workspace-empty">Loading questions…</div> : <div className="workspace-card-grid">{items.map((question) => <QuestionCard key={question.id} question={question} />)}</div>}
-  </CommunityShell>;
-}
-
-function QuestionCard({ question }: { question: ApiRecord }) {
-  const [open, setOpen] = useState(false);
-  const [answers, setAnswers] = useState<ApiRecord[]>([]);
-  const [body, setBody] = useState('');
-  const [error, setError] = useState('');
-  const load = async () => {
-    setError('');
-    try { setAnswers(itemsFrom(await communityApi.questions.answers(question.id))); }
-    catch (caught) { setError(errorText(caught, 'Unable to load answers.')); }
-  };
-  const toggle = () => { const next = !open; setOpen(next); if (next) void load(); };
-  return <article className="workspace-record-card"><div className="record-topline"><span className="record-type">{String(question.category || 'QUESTION')}</span><span className="record-state">{String(question.status || 'Open')}</span></div><h3>{String(question.title || question.name)}</h3><p>{String(question.body || question.description)}</p><div className="record-actions"><button onClick={toggle}><MessageCircle size={14} />{open ? 'Hide answers' : 'View answers'}</button></div>{open && <div className="domain-inline-form">{error && <div className="workspace-api-error">{error}</div>}<div>{answers.map((answer) => <p className="project-comment" key={answer.id}><b>{String(answer.author || 'KUI member')}</b>{String(answer.body || answer.description)}</p>)}</div><form onSubmit={async (event) => { event.preventDefault(); try { await communityApi.questions.addAnswer(question.id, body.trim()); setBody(''); await load(); } catch (caught) { setError(errorText(caught, 'Unable to post answer.')); } }}><label>Your answer<textarea rows={3} value={body} onChange={(event) => setBody(event.target.value)} required /></label><button className="workspace-primary-button"><Send size={13} />Post answer</button></form></div>}</article>;
 }
 
 export function ForumsView({ user }: { user: KuiUser }) {

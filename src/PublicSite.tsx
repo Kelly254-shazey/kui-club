@@ -4,15 +4,16 @@ import {
   Clock, CloudUpload, Code2, Database, Download, FileText, GraduationCap, HardDrive, Lightbulb, Mail,
   MapPin, Menu, MessageSquare, Plus, Search, ShieldCheck, Star, UserRound, Users, X,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from './components/BrandLogo';
-import { communityApi, domainAApi, type ApiRecord, type ResourceRecord } from './api/endpoints';
+import { domainAApi, type ApiRecord, type KuiUser, type ResourceRecord } from './api/endpoints';
 import { ApiError, apiPost } from './api/client';
 import { toggleClubEventRegistration, useClubEvents } from './community/eventStore';
+import { useAuth } from './context/AuthContext';
 import { useProjectIdeas } from './domainA/projectIdeasStore';
 import { addShowcaseComment, rateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './domainA/projectShowcaseStore';
 
-type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact' | 'qna';
+type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact';
 const publicResourceCategories = ['Lecture notes', 'Past papers', 'Journals', 'Tutorials', 'Practicals', 'Video tutorial'];
 const publicPreviewVisitorId = `public-preview-visitor-${Math.random().toString(36).slice(2)}`;
 
@@ -22,13 +23,14 @@ const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/resources', label: 'Resources' },
   { to: '/events', label: 'Events' },
   { to: '/projects', label: 'Projects' },
-  { to: '/qna', label: 'Q&A' },
   { to: '/membership', label: 'Membership' },
   { to: '/contact', label: 'Contact' },
 ];
 const publicHeaderLinks = publicLinks.filter(({ to }) => to !== '/about');
 
 export default function PublicSite({ page }: { page: PublicPage }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
   const title = publicLinks.find((link) => link.to === `/${page === 'home' ? '' : page}`)?.label || 'KUI';
@@ -62,9 +64,8 @@ export default function PublicSite({ page }: { page: PublicPage }) {
         {page === 'resources' && <PublicResourceCatalog />}
         {page === 'membership' && <MembershipPage />}
         {page === 'contact' && <ContactPage />}
-        {page === 'qna' && <PublicQna />}
         {(page === 'events' || page === 'projects') && (
-          <CollectionPage page={page} />
+          <CollectionPage page={page} user={user} />
         )}
       </main>
       <footer className="public-footer">
@@ -356,23 +357,10 @@ function MembershipPage() {
   );
 }
 
-function PublicQna() {
-  const [items, setItems] = useState<ApiRecord[]>([]);
-  const [query, setQuery] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    void communityApi.questions.list(query, 1)
-      .then((response) => setItems(Array.isArray(response) ? response : response.results))
-      .catch((caught) => setError(caught instanceof Error ? caught.message : 'Unable to load public questions.'))
-      .finally(() => setLoading(false));
-  }, [query]);
-  return <section className="public-inner-page"><span className="public-eyebrow">ACADEMIC DISCUSSION</span><h1>Questions from the <span>KUI community.</span></h1><label className="public-resource-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search public questions" /></label>{loading ? <p>Loading questions…</p> : error ? <p role="alert">{error}</p> : items.length ? <div className="project-card-grid">{items.map((item) => <article className="project-public-card" key={item.id}><div className="project-card-body"><span>{String(item.category || 'QUESTION')}</span><h3>{String(item.title || item.name)}</h3><p>{String(item.description || item.body)}</p><small>{String(item.author || 'KUI member')}</small></div></article>)}</div> : <p>No published questions are available yet.</p>}<Link className="public-join public-join-large" to="/login">Sign in to ask or answer <ArrowRight size={16} /></Link></section>;
-}
-
-function CollectionPage({ page }: { page: 'events' | 'projects' }) {
+function CollectionPage({ page, user }: { page: 'events' | 'projects'; user: KuiUser | null }) {
   const [filter, setFilter] = useState(page === 'events' ? 'All events' : 'All projects');
   const [query, setQuery] = useState('');
+  const navigate = useNavigate();
   const events = useClubEvents();
   const projectIdeas = useProjectIdeas();
   const showcaseProjects = useShowcaseProjects();
@@ -385,6 +373,13 @@ function CollectionPage({ page }: { page: 'events' | 'projects' }) {
     const searchableText = `${project.title} ${project.description} ${project.technologies.join(' ')} ${project.ownerName}`.toLowerCase();
     return searchTerms.every((term) => searchableText.includes(term));
   });
+  const handleEventRegistration = (eventId: string) => {
+    if (!user) {
+      navigate('/register', { state: { registerEventId: eventId } });
+      return;
+    }
+    toggleClubEventRegistration(eventId);
+  };
 
   if (page === 'projects') {
     return (
@@ -424,7 +419,7 @@ function CollectionPage({ page }: { page: 'events' | 'projects' }) {
           const date = new Date(`${event.date}T00:00:00`);
           const dateParts = [new Intl.DateTimeFormat('en', { day: '2-digit' }).format(date), new Intl.DateTimeFormat('en', { month: 'short' }).format(date).toUpperCase()];
           const imageId = event.category === 'Hackathon' ? '1517245386807-bb43f82c33c4' : event.category === 'Talk' || event.category === 'Seminar' ? '1521737604893-d14cc237f11d' : event.format === 'Outdoor' ? '1531482615713-2afd69097998' : '1522202176988-66273c2fd55f';
-          return <article className="event-public-card" key={event.id}><div className="event-public-image"><img src={`https://images.unsplash.com/photo-${imageId}?auto=format&fit=crop&w=700&q=82`} alt="" /><span className="event-date-card"><b>{dateParts[0]}</b><small>{dateParts[1]}</small></span></div><div className="event-public-body"><div><span>{event.category}</span><small>{event.status}</small></div><h3>{event.title}</h3><p>{event.description}</p><div><p><Clock size={12} />{event.time}</p><p><MapPin size={12} />{event.format} · {event.location}</p></div><div className="event-public-register"><small>{event.registrations} registered</small><button className={`event-register-button${event.registered ? ' is-registered' : ''}`} onClick={() => toggleClubEventRegistration(event.id)} disabled={event.status === 'Cancelled' && !event.registered}>{event.status === 'Cancelled' && !event.registered ? 'Cancelled' : event.registered ? 'Cancel registration' : 'Register'}</button></div></div></article>;
+          return <article className="event-public-card" key={event.id}><div className="event-public-image"><img src={`https://images.unsplash.com/photo-${imageId}?auto=format&fit=crop&w=700&q=82`} alt="" /><span className="event-date-card"><b>{dateParts[0]}</b><small>{dateParts[1]}</small></span></div><div className="event-public-body"><div><span>{event.category}</span><small>{event.status}</small></div><h3>{event.title}</h3><p>{event.description}</p><div><p><Clock size={12} />{event.time}</p><p><MapPin size={12} />{event.format} · {event.location}</p></div><div className="event-public-register"><small>{event.registrations} registered</small><button className={`event-register-button${event.registered ? ' is-registered' : ''}`} onClick={() => handleEventRegistration(event.id)} disabled={event.status === 'Cancelled' && !event.registered}>{event.status === 'Cancelled' && !event.registered ? 'Cancelled' : event.registered ? 'Cancel registration' : 'Register'}</button></div></div></article>;
         })}</div> : <div className="event-empty-state">No events match these filters. Try another category or search.</div>}
       </div>
     </section>
