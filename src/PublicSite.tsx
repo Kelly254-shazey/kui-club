@@ -1,17 +1,20 @@
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen, CalendarDays, CheckCircle2,
   Clock, CloudUpload, Code2, Database, Download, FileText, GraduationCap, HardDrive, Lightbulb, Mail,
-  MapPin, Menu, Plus, Search, ShieldCheck, UserRound, Users, X,
+  MapPin, Menu, MessageSquare, Plus, Search, ShieldCheck, Star, UserRound, Users, X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import BrandLogo from './components/BrandLogo';
-import { collections, communityApi, domainAApi, recordApi, type ApiRecord, type ResourceRecord } from './api/endpoints';
+import { communityApi, domainAApi, type ApiRecord, type ResourceRecord } from './api/endpoints';
 import { ApiError, apiPost } from './api/client';
 import { toggleClubEventRegistration, useClubEvents } from './community/eventStore';
+import { useProjectIdeas } from './domainA/projectIdeasStore';
+import { addShowcaseComment, rateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './domainA/projectShowcaseStore';
 
 type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact' | 'qna';
 const publicResourceCategories = ['Lecture notes', 'Past papers', 'Journals', 'Tutorials', 'Practicals', 'Video tutorial'];
+const publicPreviewVisitorId = `public-preview-visitor-${Math.random().toString(36).slice(2)}`;
 
 const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/', label: 'Home' },
@@ -28,21 +31,11 @@ const publicHeaderLinks = publicLinks.filter(({ to }) => to !== '/about');
 export default function PublicSite({ page }: { page: PublicPage }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
-  const [items, setItems] = useState<ApiRecord[]>([]);
-  const [loadError, setLoadError] = useState('');
   const title = publicLinks.find((link) => link.to === `/${page === 'home' ? '' : page}`)?.label || 'KUI';
 
   useEffect(() => {
     localStorage.setItem('kui-theme', dark ? 'dark' : 'light');
   }, [dark]);
-
-  useEffect(() => {
-    if (page !== 'projects') return;
-    const collection = collections.projects;
-    void recordApi.list(collection)
-      .then((response) => setItems(Array.isArray(response) ? response : response.results))
-      .catch((error: unknown) => setLoadError(error instanceof ApiError ? error.message : 'Unable to load content.'));
-  }, [page]);
 
   return (
     <div className={`public-site ${dark ? 'public-dark' : ''}`}>
@@ -71,7 +64,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
         {page === 'contact' && <ContactPage />}
         {page === 'qna' && <PublicQna />}
         {(page === 'events' || page === 'projects') && (
-          <CollectionPage page={page} items={items} error={loadError} />
+          <CollectionPage page={page} />
         )}
       </main>
       <footer className="public-footer">
@@ -377,34 +370,36 @@ function PublicQna() {
   return <section className="public-inner-page"><span className="public-eyebrow">ACADEMIC DISCUSSION</span><h1>Questions from the <span>KUI community.</span></h1><label className="public-resource-search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search public questions" /></label>{loading ? <p>Loading questions…</p> : error ? <p role="alert">{error}</p> : items.length ? <div className="project-card-grid">{items.map((item) => <article className="project-public-card" key={item.id}><div className="project-card-body"><span>{String(item.category || 'QUESTION')}</span><h3>{String(item.title || item.name)}</h3><p>{String(item.description || item.body)}</p><small>{String(item.author || 'KUI member')}</small></div></article>)}</div> : <p>No published questions are available yet.</p>}<Link className="public-join public-join-large" to="/login">Sign in to ask or answer <ArrowRight size={16} /></Link></section>;
 }
 
-function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; items: ApiRecord[]; error: string }) {
-  const labels = { events: ['UPCOMING AT KUI', 'Events & workshops', 'Get together, learn something new and make it happen.'], projects: ['MADE BY OUR COMMUNITY', 'Student projects', 'The ideas, experiments and collaborations our members bring to life.'] } as const;
-  const [eyebrow, heading, intro] = labels[page];
+function CollectionPage({ page }: { page: 'events' | 'projects' }) {
   const [filter, setFilter] = useState(page === 'events' ? 'All events' : 'All projects');
   const [query, setQuery] = useState('');
   const events = useClubEvents();
-  const fallbackProjects: ApiRecord[] = [
-    { id: 'campus','title':'CampusConnect','category':'Web App','description':'A student-built platform for discovering campus resources, information and events.','tags':['React','TypeScript','Firebase'] },
-    { id: 'shamba','title':'ShambaSmart','category':'Data & AI','description':'Helping new simple data tools give smallholders useful support for crop decisions.','tags':['Python','Data','Machine Learning'] },
-    { id: 'study','title':'StudySpot','category':'Education','description':'A collaborative study environment designed for sharing resources and planning study sessions.','tags':['Flutter','Dart','Community'] },
-    { id: 'afya','title':'AfyaLink','category':'Community','description':'A community information system that connects students to campus health resources.','tags':['React','PWA','Care'] },
-    { id: 'code','title':'CodeTribe','category':'Developer Tools','description':'A peer-learning project with coding challenges and collaborative spaces.','tags':['React','Node','TypeScript'] },
-    { id: 'eco','title':'EcoTrack','category':'Sustainability','description':'A campus sustainability tracker for monitoring usage and encouraging greener habits.','tags':['IoT','Python','Data'] },
-  ];
-  const filteredProjects = items.filter((item) => filter.startsWith('All') || String(item.category || '').toLowerCase().includes(filter.toLowerCase().replace(/s$/,'')));
+  const projectIdeas = useProjectIdeas();
+  const showcaseProjects = useShowcaseProjects();
+  const searchTerms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const filteredProjects = projectIdeas.filter((idea) => {
+    const searchableText = `${idea.title} ${idea.problem} ${idea.solution} ${idea.skills.join(' ')} ${idea.ownerName}`.toLowerCase();
+    return searchTerms.every((term) => searchableText.includes(term));
+  });
+  const filteredShowcaseProjects = showcaseProjects.filter((project) => {
+    const searchableText = `${project.title} ${project.description} ${project.technologies.join(' ')} ${project.ownerName}`.toLowerCase();
+    return searchTerms.every((term) => searchableText.includes(term));
+  });
 
   if (page === 'projects') {
     return (
       <section className="project-public-page">
-        <div className="project-public-hero"><div><span className="public-kicker"><span /> THE KUI PROJECT SHOWCASE</span><h1>Made by students.<br /><em>Built for impact.</em></h1><p>Discover what the Kibabii University Computing and Informatics Club is creating—from useful campus tools to bold ideas.</p><div><Link className="project-hero-button" to="/register">Explore projects <ArrowRight size={16} /></Link><Link className="project-hero-secondary" to="/register">Have something to share? <ArrowUpRight size={15} /></Link></div></div><div className="project-hero-art"><span /><span /><span /><div><i /><i /><i /><i /></div><b><Code2 size={16} /> Create together</b></div></div>
-        <div className="project-gallery"><div className="project-gallery-heading"><div><h2>Explore the gallery</h2><p>Ideas, experiments and solutions from the student community.</p></div><span>{filteredProjects.length} projects</span></div>
-          <div className="project-gallery-toolbar"><label><Search size={15} /><input placeholder="Search projects, creators or technologies…" /></label><button>All categories <span>⌄</span></button><button>Newest first <span>⌄</span></button></div>
-          <div className="project-card-grid">{filteredProjects.map((item, index) => {
-            const accent = ['#20c997','#48d5a5','#efb56d','#36b98b','#6a9f85','#6a9f85'][index % 6];
-            return <article className="project-public-card" key={item.id}><div className="project-card-preview" style={{ '--preview-accent': accent } as CSSProperties}><div className="project-window"><span /><span /><span /><i /><i /></div><b>{String(item.category || 'Community')}</b></div><div className="project-card-body"><div><span>{String(item.category || 'PROJECT')}</span><small>{String(index % 2 ? 'Applied app' : 'Campus title')}</small></div><h3>{String(item.title || item.name)}</h3><p>{String(item.description || 'A practical student project with room to grow.')}</p><div className="project-card-tags">{(item.tags || ['React','TypeScript','Community']).map((tag) => <span key={tag}>{tag}</span>)}</div><div className="project-card-meta"><span>{String(index % 2 ? 'DB · Daniel Beru' : 'AW · Amina Wanjiku')}</span><small>★ {(4.5 + (index % 4) * 0.1).toFixed(1)} · {12 + index * 4}</small></div><Link to="/projects">View project <ArrowUpRight size={14} /></Link></div></article>;
-          })}</div>
+        <div className="project-search-toolbar"><div className="project-search-control"><Search size={15} /><input aria-label="Search projects and ideas" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search projects, ideas or skills…" />{query && <button type="button" aria-label="Clear project search" onClick={() => setQuery('')}><X size={14} /></button>}</div></div>
+        <div className="project-gallery">
+          <div className="project-gallery-heading"><div><span className="public-eyebrow">PROJECT SHOWCASE</span><h2>Published student projects</h2><p>Project previews, technologies and working code or demo links.</p></div><span>{filteredShowcaseProjects.length} projects</span></div>
+          {filteredShowcaseProjects.length ? <div className="project-card-grid">{filteredShowcaseProjects.map((project) => <PublicShowcaseCard key={project.id} project={project} />)}</div> : <div className="project-empty-state">No projects match your search.</div>}
         </div>
-        <div className="project-public-cta"><div><h2>Your idea could be next.</h2><p>Working on something exciting? Share your work with the KUI community.</p></div><Link to="/register">Share your project <ArrowRight size={16} /></Link></div>
+        <div className="project-gallery project-ideas-gallery">
+          <div className="project-gallery-heading"><div><span className="public-eyebrow">PROJECT IDEAS &amp; COLLABORATION</span><h2>Projects to build together</h2><p>Problems, proposed solutions and the skills needed to bring them to life.</p></div><span>{filteredProjects.length} ideas</span></div>
+          {filteredProjects.length ? <div className="project-card-grid">{filteredProjects.map((idea) => (
+            <article className="project-public-card idea-public-card" key={idea.id}><div className="project-card-body"><div><span>OPEN IDEA</span><small>By {idea.ownerName}</small></div><h3>{idea.title}</h3><p><b>Problem:</b> {idea.problem}</p><p><b>Proposed solution:</b> {idea.solution}</p><div className="project-card-tags">{idea.skills.map((skill) => <span key={skill}>{skill}</span>)}</div><Link to="/app/ideas">Explore collaboration <ArrowUpRight size={14} /></Link></div></article>
+          ))}</div> : <div className="project-empty-state">No ideas match your search. Try another term.</div>}
+        </div>
       </section>
     );
   }
@@ -434,6 +429,43 @@ function CollectionPage({ page, items, error }: { page: 'events' | 'projects'; i
       </div>
     </section>
   );
+}
+
+function PublicShowcaseCard({ project }: { project: LocalShowcaseProject }) {
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [comment, setComment] = useState('');
+  const [commentError, setCommentError] = useState('');
+  const visitorId = publicPreviewVisitorId;
+  const ratingValues = Object.values(project.ratings);
+  const average = ratingValues.length ? ratingValues.reduce((sum, value) => sum + value, 0) / ratingValues.length : 0;
+  const currentRating = project.ratings[visitorId] || 0;
+  const submitComment = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const body = comment.trim();
+    if (!body) {
+      setCommentError('Write a comment before posting.');
+      return;
+    }
+    addShowcaseComment(project.id, 'Visitor', body);
+    setComment('');
+    setCommentError('');
+  };
+  return <article className="project-public-card showcase-public-card">
+    {project.screenshotUrl ? <img className="showcase-public-image" src={project.screenshotUrl} alt={`${project.title} preview`} /> : <div className="showcase-public-placeholder" aria-label={`${project.title} preview`}><Code2 size={26} /><span>Project preview</span></div>}
+    <div className="project-card-body">
+      <div><span>PROJECT</span><small>By {project.ownerName}</small></div>
+      <h3>{project.title}</h3><p>{project.description}</p>
+      <div className="project-card-tags">{project.technologies.map((technology) => <span key={technology}>{technology}</span>)}</div>
+      <div className="showcase-public-links">
+        {project.codeUrl && <a href={project.codeUrl} target="_blank" rel="noreferrer"><Code2 size={13} />Code</a>}
+        {project.demoUrl && <a href={project.demoUrl} target="_blank" rel="noreferrer"><ArrowUpRight size={13} />Live demo</a>}
+        {!project.codeUrl && !project.demoUrl && <small>Code and demo links not added yet.</small>}
+      </div>
+      <div className="showcase-public-rating"><span><Star size={14} fill="currentColor" />{average.toFixed(1)} ({ratingValues.length})</span><div aria-label="Rate project from one to five stars">{[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" aria-label={`Rate ${value} out of 5`} aria-pressed={currentRating === value} onClick={() => rateShowcaseProject(project.id, visitorId, value)}><Star size={14} fill={value <= currentRating ? 'currentColor' : 'none'} /></button>)}</div></div>
+      <button className="showcase-comments-toggle" type="button" onClick={() => setCommentsOpen((open) => !open)}><MessageSquare size={13} />{commentsOpen ? 'Hide comments' : `Comments (${project.comments.length})`}</button>
+      {commentsOpen && <div className="showcase-public-comments">{project.comments.map((item) => <p key={item.id}><b>{item.author}</b>{item.body}</p>)}<form onSubmit={submitComment}><label htmlFor={`public-comment-${project.id}`}>Add a comment</label><textarea id={`public-comment-${project.id}`} value={comment} onChange={(event) => { setComment(event.target.value); setCommentError(''); }} required maxLength={1500} rows={2} />{commentError && <small className="project-comment-error" role="alert">{commentError}</small>}<button className="showcase-comment-submit">Post comment</button></form></div>}
+    </div>
+  </article>;
 }
 
 function ContactPage() {

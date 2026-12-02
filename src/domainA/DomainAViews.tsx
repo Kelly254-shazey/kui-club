@@ -5,10 +5,12 @@ import {
   Plus, Search, Send, ShieldAlert, Star, Users, X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { domainAApi, type ApiRecord, type CollectionResponse, type CollaborationRequest, type ProjectComment, type ProjectIdea, type ProjectRecord, type ResourceRecord } from '../api/endpoints';
+import { domainAApi, type ApiRecord, type CollectionResponse, type ResourceRecord } from '../api/endpoints';
 import { ApiError } from '../api/client';
 import type { KuiUser } from '../api/endpoints';
 import { useDomainPage } from './useDomainPage';
+import { claimStarterIdea, createProjectIdea, decideProjectRequest, requestProjectCollaboration, useProjectIdeas, useProjectNotices, type LocalProjectIdea } from './projectIdeasStore';
+import { addShowcaseComment, claimStarterProject, createShowcaseProject, rateShowcaseProject, updateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './projectShowcaseStore';
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const resourceExtensions = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx', 'mp4', 'png', 'jpg', 'jpeg', 'webp']);
@@ -264,97 +266,94 @@ function ResourceCard({
   </article>;
 }
 
-type ProjectFormData = { title: string; description: string; technologies: string; codeUrl: string; demoUrl: string };
+type ProjectFormData = { title: string; description: string; technologies: string; codeUrl: string; demoUrl: string; screenshotUrl?: string };
 const emptyProjectForm: ProjectFormData = { title: '', description: '', technologies: '', codeUrl: '', demoUrl: '' };
 
 export function ProjectShowcaseView({ query, user }: { query: string; user: KuiUser }) {
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<ProjectFormData>(emptyProjectForm);
   const [screenshot, setScreenshot] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const searchTerm = [query, search].filter(Boolean).join(' ').trim();
-  const list = useDomainPage<ProjectRecord>(domainAApi.projects.list, searchTerm, page);
+  const projects = useShowcaseProjects();
+  const searchTerms = [query, search].join(' ').toLowerCase().split(/\s+/).filter(Boolean);
+  const filteredProjects = projects.filter((project) => {
+    const searchableText = `${project.title} ${project.description} ${project.technologies.join(' ')} ${project.ownerName}`.toLowerCase();
+    return searchTerms.every((term) => searchableText.includes(term));
+  });
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError('');
-    setNotice('');
-    const codeUrl = form.codeUrl ? safeHttpUrl(form.codeUrl) : '';
-    const demoUrl = form.demoUrl ? safeHttpUrl(form.demoUrl) : '';
-    if (form.codeUrl && !codeUrl) return setError('Enter a valid http or https code repository link.');
-    if (form.demoUrl && !demoUrl) return setError('Enter a valid http or https demo link.');
-    if (screenshot) {
-      const fileError = validateFile(screenshot, imageExtensions);
-      if (fileError) return setError(fileError);
-    }
+  useEffect(() => {
+    claimStarterProject(String(user.id), user.name);
+  }, [user.id, user.name]);
 
-    setSubmitting(true);
-    try {
-      await domainAApi.projects.create({
-        title: form.title.trim(),
-        description: form.description.trim(),
-        technologies: strings(form.technologies),
-        code_url: codeUrl,
-        demo_url: demoUrl,
-      }, screenshot || undefined);
-      setForm(emptyProjectForm);
-      setScreenshot(null);
-      setShowForm(false);
-      setNotice('Project submitted. The API saved the project details and linked screenshot metadata to file storage.');
-      list.reload();
-    } catch (caught) {
-      setError(messageOf(caught, 'Unable to submit this project.'));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const rate = async (projectId: string | number, value: number) => {
-    setError('');
-    setNotice('');
-    try {
-      await domainAApi.projects.rate(projectId, value);
-      setNotice('Your rating was saved. The server keeps one active rating per member and project.');
-      list.reload();
-    } catch (caught) {
-      setError(messageOf(caught, 'Unable to save this rating.'));
-    }
-  };
-
-  const updateProject = async (projectId: string | number, data: ProjectFormData) => {
+  const projectDraft = (data: ProjectFormData, screenshotUrl = '') => {
     const codeUrl = data.codeUrl ? safeHttpUrl(data.codeUrl) : '';
     const demoUrl = data.demoUrl ? safeHttpUrl(data.demoUrl) : '';
     if (data.codeUrl && !codeUrl) throw new Error('Enter a valid http or https code repository link.');
     if (data.demoUrl && !demoUrl) throw new Error('Enter a valid http or https demo link.');
-    await domainAApi.projects.update(projectId, {
+    if (!data.title.trim() || !data.description.trim()) throw new Error('Enter a project title and description.');
+    return {
       title: data.title.trim(),
       description: data.description.trim(),
       technologies: strings(data.technologies),
-      code_url: codeUrl,
-      demo_url: demoUrl,
-    });
-    setNotice('Project details updated.');
-    list.reload();
+      codeUrl,
+      demoUrl,
+      screenshotUrl,
+    };
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    try {
+      if (screenshot) {
+        const fileError = validateFile(screenshot, imageExtensions);
+        if (fileError) throw new Error(fileError);
+      }
+      const screenshotUrl = screenshot ? URL.createObjectURL(screenshot) : '';
+      createShowcaseProject(projectDraft(form, screenshotUrl), { id: String(user.id), name: user.name });
+      setForm(emptyProjectForm);
+      setScreenshot(null);
+      setShowForm(false);
+      setNotice('Project published in this frontend preview.');
+    } catch (caught) {
+      setError(messageOf(caught, 'Unable to submit this project.'));
+    }
+  };
+
+  const rate = (projectId: string, value: number) => {
+    setError('');
+    setNotice('');
+    rateShowcaseProject(projectId, String(user.id), value);
+    setNotice('Your rating is saved in this preview. Rating again updates your active rating.');
+  };
+
+  const updateProject = (projectId: string, data: ProjectFormData) => {
+    setError('');
+    setNotice('');
+    try {
+      const currentProject = projects.find((project) => project.id === projectId);
+      if (!currentProject || !      updateShowcaseProject(projectId, String(user.id), projectDraft(data, data.screenshotUrl ?? currentProject.screenshotUrl))) {
+        throw new Error('You can only edit a project you own.');
+      }
+      setNotice('Project updated in this frontend preview.');
+      return true;
+    } catch (caught) {
+      setError(messageOf(caught, 'Unable to update this project.'));
+      return false;
+    }
   };
 
   return <section className="workspace-module domain-a-view">
     <div className="workspace-module-heading">
-      <div><span className="workspace-eyebrow">A · LEARNING &amp; PROJECT WORK</span><h2>Project showcase</h2><p>Published student projects, their technologies, screenshots, code and live demos.</p></div>
+      <div><span className="workspace-eyebrow">PROJECTS</span><h2>Project showcase</h2><p>Publish a project with its technologies, preview, code and demo links.</p></div>
       <CreateToggle open={showForm} onClick={() => setShowForm((value) => !value)} label="Publish a project" />
     </div>
-    <CommunicationFlow steps={[
-      { title: 'Publish project', description: 'Add a description, technologies and optional screenshot.', icon: Code2 },
-      { title: 'Store media', description: 'The project API stores screenshot bytes and returns metadata.', icon: HardDrive },
-      { title: 'Owner updates', description: 'Owners can edit their listing and code/demo links.', icon: Users },
-      { title: 'Peer feedback', description: 'Comments and one active rating per member are API-backed.', icon: Star },
-    ]} />
-    {(notice || error) && <p className={error ? 'workspace-api-error' : 'workspace-notice'} role={error ? 'alert' : 'status'}>{error || notice}{notice && <Link to="/app/notifications"> View notifications</Link>}</p>}
-    {showForm && <form className="workspace-create-form domain-form" onSubmit={(event) => void submit(event)}>
-      <div className="domain-form-title"><h3>Project details</h3><span>Screenshot maximum: 25 MB · server checks access and publication state.</span></div>
+    {(notice || error) && <p className={error ? 'workspace-api-error' : 'workspace-notice'} role={error ? 'alert' : 'status'}>{error || notice}</p>}
+    {showForm && <form className="workspace-create-form domain-form" onSubmit={submit}>
+      <div className="domain-form-title"><h3>Project details</h3><span>Preview only · changes reset when the page reloads.</span></div>
       <div className="domain-form-grid">
         <label>Project title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required maxLength={160} /></label>
         <label>Technologies (comma separated)<input value={form.technologies} onChange={(event) => setForm((value) => ({ ...value, technologies: event.target.value }))} placeholder="React, Python, PostgreSQL" /></label>
@@ -364,310 +363,250 @@ export function ProjectShowcaseView({ query, user }: { query: string; user: KuiU
       <label>Project description<textarea rows={3} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required maxLength={3000} /></label>
       <label>Screenshot / preview image<input type="file" accept=".png,.jpg,.jpeg,.webp" onChange={(event) => setScreenshot(event.target.files?.[0] || null)} /><small>PNG, JPG or WebP · 25 MB max.</small></label>
       {screenshot && <p className="domain-selected-file"><FileText size={15} />{screenshot.name} · {fileSize(screenshot.size)}</p>}
-      <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button" disabled={submitting}>{submitting ? 'Sending to KUI API…' : 'Submit project'}</button></div>
+      <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button">Publish project</button></div>
     </form>}
-    <SearchAndPagination value={search} onSearch={(value) => { setSearch(value); setPage(1); }} page={page} hasNext={list.hasNext} onPageChange={setPage} count={list.count} />
-    {list.loading && <div className="workspace-empty">Loading projects from the KUI API…</div>}
-    {list.error && <div className="workspace-api-error" role="alert">{list.error}</div>}
-    {!list.loading && !list.error && list.items.length === 0 && <div className="workspace-empty"><Code2 size={24} /><h3>No projects found</h3><p>Published projects will appear here for the community to explore.</p></div>}
-    {!list.loading && !list.error && list.items.length > 0 && <div className="workspace-card-grid">{list.items.map((project) => <ProjectCard key={project.id} project={project} user={user} onRate={(value) => void rate(project.id, value)} onEdit={(data) => updateProject(project.id, data)} onError={setError} onNotice={setNotice} />)}</div>}
+    <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects, technologies or owners…" /></label><span className="domain-result-count">{filteredProjects.length} projects</span></div>
+    {!filteredProjects.length && <div className="workspace-empty"><Code2 size={24} /><h3>No projects found</h3><p>Try another search or publish a project.</p></div>}
+    <div className="workspace-card-grid">{filteredProjects.map((project) => <ProjectCard key={project.id} project={project} user={user} onRate={(value) => rate(project.id, value)} onEdit={(data) => updateProject(project.id, data)} onError={setError} onNotice={setNotice} />)}</div>
   </section>;
 }
 
 function ProjectCard({
   project, user, onRate, onEdit, onError, onNotice,
 }: {
-  project: ProjectRecord;
+  project: LocalShowcaseProject;
   user: KuiUser;
   onRate: (value: number) => void;
-  onEdit: (data: ProjectFormData) => Promise<void>;
+  onEdit: (data: ProjectFormData) => boolean;
   onError: (message: string) => void;
   onNotice: (message: string) => void;
 }) {
-  const [ratingBusy, setRatingBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [editScreenshot, setEditScreenshot] = useState<File | null>(null);
   const [form, setForm] = useState<ProjectFormData>({
-    title: text(project.title || project.name),
-    description: text(project.description),
-    technologies: strings(project.technologies || project.tags).join(', '),
-    codeUrl: text(project.code_url),
-    demoUrl: text(project.demo_url),
+    title: project.title,
+    description: project.description,
+    technologies: project.technologies.join(', '),
+    codeUrl: project.codeUrl,
+    demoUrl: project.demoUrl,
   });
-  const screenshot = safeHttpUrl(project.screenshot_url || project.image_url || project.preview_url);
-  const codeUrl = safeHttpUrl(project.code_url);
-  const demoUrl = safeHttpUrl(project.demo_url);
-  const technologies = strings(project.technologies || project.tags);
-  const currentRating = Number(project.user_rating || project.current_user_rating || 0);
+  const isOwner = project.ownerId === String(user.id);
+  const screenshot = project.screenshotUrl;
+  const codeUrl = safeHttpUrl(project.codeUrl);
+  const demoUrl = safeHttpUrl(project.demoUrl);
+  const ratings = Object.values(project.ratings);
+  const averageRating = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : 0;
+  const currentRating = project.ratings[String(user.id)] || 0;
 
-  const save = async (event: FormEvent) => {
+  useEffect(() => {
+    setForm({
+      title: project.title,
+      description: project.description,
+      technologies: project.technologies.join(', '),
+      codeUrl: project.codeUrl,
+      demoUrl: project.demoUrl,
+    });
+  }, [project.title, project.description, project.technologies, project.codeUrl, project.demoUrl]);
+
+  const save = (event: FormEvent) => {
     event.preventDefault();
-    setSaving(true);
     onError('');
-    try {
-      await onEdit(form);
-      setEditing(false);
-    } catch (caught) {
-      onError(messageOf(caught, 'Unable to update this project.'));
-    } finally {
-      setSaving(false);
+    if (editScreenshot) {
+      const fileError = validateFile(editScreenshot, imageExtensions);
+      if (fileError) {
+        onError(fileError);
+        return;
+      }
     }
-  };
-  const submitRating = async (value: number) => {
-    setRatingBusy(true);
-    try { await onRate(value); } finally { setRatingBusy(false); }
+    const screenshotUrl = editScreenshot ? URL.createObjectURL(editScreenshot) : project.screenshotUrl;
+    if (onEdit({ ...form, screenshotUrl })) {
+      setEditScreenshot(null);
+      setEditing(false);
+    }
   };
 
   return <article className="workspace-record-card domain-record-card">
-    {screenshot && <img className="project-preview-image" src={screenshot} alt={`${text(project.title || project.name, 'Project')} screenshot`} loading="lazy" />}
-    <div className="record-topline"><span className="record-type">{text(project.category, 'STUDENT PROJECT')}</span><span className="domain-status">{text(project.status, 'Published')}</span></div>
-    <h3>{text(project.title || project.name, 'Untitled project')}</h3>
-    <p>{text(project.description, 'Project details shared by the KUI community.')}</p>
-    {technologies.length > 0 && <div className="record-tags">{technologies.map((technology) => <span key={technology}>{technology}</span>)}</div>}
+    {screenshot ? <img className="project-preview-image" src={screenshot} alt={`${project.title} screenshot`} loading="lazy" /> : <div className="project-preview-placeholder"><Code2 size={25} /><span>Project preview</span></div>}
+    <div className="record-topline"><span className="record-type">STUDENT PROJECT</span><span className="domain-status">Published</span></div>
+    <h3>{project.title}</h3>
+    <p>{project.description}</p>
+    {project.technologies.length > 0 && <div className="record-tags">{project.technologies.map((technology) => <span key={technology}>{technology}</span>)}</div>}
     <div className="project-links">
       {codeUrl && <a href={codeUrl} target="_blank" rel="noreferrer"><Code2 size={14} />Code</a>}
       {demoUrl && <a href={demoUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} />Live demo</a>}
-      {project.author && <span>By {project.author}</span>}
+      {!codeUrl && !demoUrl && <span>Code and demo links not added yet.</span>}
+      <span>By {project.ownerName}</span>
     </div>
-    <div className="project-rating" aria-label={`Current average rating ${Number(project.average_rating || 0).toFixed(1)} out of 5`}>
-      <span><Star size={14} fill="currentColor" />{Number(project.average_rating || 0).toFixed(1)} <small>({Number(project.rating_count || 0)} ratings)</small></span>
-      <div aria-label="Rate project from one to five stars">{[1, 2, 3, 4, 5].map((value) => <button key={value} className={value <= currentRating ? 'selected' : ''} disabled={ratingBusy} aria-label={`Rate ${value} out of 5`} onClick={() => void submitRating(value)}><Star size={15} fill={value <= currentRating ? 'currentColor' : 'none'} /></button>)}</div>
+    <div className="project-rating" aria-label={`Current average rating ${averageRating.toFixed(1)} out of 5`}>
+      <span><Star size={14} fill="currentColor" />{averageRating.toFixed(1)} <small>({ratings.length} ratings)</small></span>
+      <div aria-label="Rate project from one to five stars">{[1, 2, 3, 4, 5].map((value) => <button key={value} className={value <= currentRating ? 'selected' : ''} aria-label={`Rate ${value} out of 5`} aria-pressed={currentRating === value} onClick={() => onRate(value)}><Star size={15} fill={value <= currentRating ? 'currentColor' : 'none'} /></button>)}</div>
     </div>
     {currentRating > 0 && <small className="domain-current-rating">Your active rating: {currentRating}/5. Rating again updates your existing rating.</small>}
     <div className="record-actions domain-record-actions">
-      <ProjectComments projectId={project.id} onError={onError} onNotice={onNotice} />
-      {ownedBy(project, user) && <button className="domain-report-button" onClick={() => setEditing((value) => !value)}><Code2 size={13} />{editing ? 'Cancel edit' : 'Edit project'}</button>}
+      <ProjectComments project={project} user={user} onNotice={onNotice} />
+      {isOwner && <button className="domain-report-button" onClick={() => setEditing((value) => !value)}><Code2 size={13} />{editing ? 'Cancel edit' : 'Edit project'}</button>}
     </div>
-    {editing && ownedBy(project, user) && <form className="domain-inline-form" onSubmit={(event) => void save(event)}>
+    {editing && isOwner && <form className="domain-inline-form" onSubmit={save}>
       <label>Title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label>
       <label>Description<textarea rows={3} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label>
       <label>Technologies<input value={form.technologies} onChange={(event) => setForm((value) => ({ ...value, technologies: event.target.value }))} /></label>
       <label>Code repository<input type="url" value={form.codeUrl} onChange={(event) => setForm((value) => ({ ...value, codeUrl: event.target.value }))} /></label>
       <label>Live demo<input type="url" value={form.demoUrl} onChange={(event) => setForm((value) => ({ ...value, demoUrl: event.target.value }))} /></label>
-      <div><button className="workspace-primary-button" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button></div>
+      <label>Replace screenshot<input type="file" accept=".png,.jpg,.jpeg,.webp" onChange={(event) => setEditScreenshot(event.target.files?.[0] || null)} /><small>PNG, JPG or WebP · 25 MB max.</small></label>
+      <div><button className="workspace-primary-button">Save changes</button></div>
     </form>}
   </article>;
 }
 
-function ProjectComments({ projectId, onError, onNotice }: {
-  projectId: string | number;
-  onError: (message: string) => void;
+function ProjectComments({ project, user, onNotice }: {
+  project: LocalShowcaseProject;
+  user: KuiUser;
   onNotice: (message: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [comments, setComments] = useState<ProjectComment[]>([]);
   const [body, setBody] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const load = async () => {
-    setLoading(true);
-    onError('');
-    try {
-      const response = await domainAApi.projects.comments(projectId);
-      setComments(Array.isArray(response) ? response : response.results);
-    } catch (caught) {
-      onError(messageOf(caught, 'Unable to load project comments.'));
-    } finally {
-      setLoading(false);
-    }
-  };
-  const toggle = () => {
-    const next = !open;
-    setOpen(next);
-    if (next) void load();
-  };
-  const submit = async (event: FormEvent) => {
+  const [commentError, setCommentError] = useState('');
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    setSubmitting(true);
-    onError('');
-    try {
-      await domainAApi.projects.addComment(projectId, body.trim());
-      setBody('');
-      await load();
-      onNotice('Comment posted to the project discussion.');
-    } catch (caught) {
-      onError(messageOf(caught, 'Unable to post your comment.'));
-    } finally {
-      setSubmitting(false);
+    const comment = body.trim();
+    if (!comment) {
+      setCommentError('Write a comment before posting.');
+      return;
     }
+    addShowcaseComment(project.id, user.name, comment);
+    setBody('');
+    setCommentError('');
+    onNotice('Comment added to this frontend preview.');
   };
   return <div className="project-comments">
-    <button className="domain-report-button" onClick={toggle}><MessageSquare size={13} />{open ? 'Hide comments' : 'Comments'}</button>
+    <button className="domain-report-button" onClick={() => setOpen((value) => !value)}><MessageSquare size={13} />{open ? 'Hide comments' : `Comments (${project.comments.length})`}</button>
     {open && <div className="domain-inline-form">
-      {loading ? <small>Loading comments…</small> : comments.length ? comments.map((comment) => <p className="project-comment" key={comment.id}><b>{text(comment.author_name || comment.author, 'KUI member')}</b>{text(comment.body || comment.description)}</p>) : <small>No comments yet. Start the discussion.</small>}
-      <form onSubmit={(event) => void submit(event)}><label>Add a comment<textarea rows={2} value={body} onChange={(event) => setBody(event.target.value)} required maxLength={1500} /></label><button className="workspace-primary-button" disabled={submitting}>{submitting ? 'Posting…' : 'Post comment'}<Send size={13} /></button></form>
+      {project.comments.length ? project.comments.map((comment) => <p className="project-comment" key={comment.id}><b>{comment.author}</b>{comment.body}</p>) : <small>No comments yet. Start the discussion.</small>}
+      <form onSubmit={submit}><label>Add a comment<textarea rows={2} value={body} onChange={(event) => { setBody(event.target.value); setCommentError(''); }} required maxLength={1500} /></label>{commentError && <small className="workspace-api-error" role="alert">{commentError}</small>}<button className="workspace-primary-button">Post comment<Send size={13} /></button></form>
     </div>}
   </div>;
 }
 
-type IdeaFormData = { title: string; problem: string; solution: string; skills: string; invites: string };
-
 export function ProjectIdeasView({ query, user }: { query: string; user: KuiUser }) {
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<IdeaFormData>({ title: '', problem: '', solution: '', skills: '', invites: '' });
-  const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({ title: '', problem: '', solution: '', skills: '', invites: '' });
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const searchTerm = [query, search].filter(Boolean).join(' ').trim();
-  const list = useDomainPage<ProjectIdea>(domainAApi.ideas.list, searchTerm, page);
+  const ideas = useProjectIdeas();
+  const notifications = useProjectNotices(String(user.id), user.email);
+  const searchTerms = [query, search].join(' ').toLowerCase().split(/\s+/).filter(Boolean);
+  const filteredIdeas = ideas.filter((idea) => {
+    const searchableText = `${idea.title} ${idea.problem} ${idea.solution} ${idea.skills.join(' ')} ${idea.ownerName}`.toLowerCase();
+    return searchTerms.every((term) => searchableText.includes(term));
+  });
 
-  const submit = async (event: FormEvent) => {
+  useEffect(() => {
+    claimStarterIdea(String(user.id), user.name);
+  }, [user.id, user.name]);
+
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    setSubmitting(true);
     setError('');
     setNotice('');
-    try {
-      await domainAApi.ideas.create({
-        title: form.title.trim(),
-        problem: form.problem.trim(),
-        solution: form.solution.trim(),
-        required_skills: strings(form.skills),
-        invited_emails: strings(form.invites),
-      });
-      setForm({ title: '', problem: '', solution: '', skills: '', invites: '' });
-      setShowForm(false);
-      setNotice('Idea shared. The KUI API records invitations and sends updates to invited collaborators.');
-      list.reload();
-    } catch (caught) {
-      setError(messageOf(caught, 'Unable to submit this idea.'));
-    } finally {
-      setSubmitting(false);
+    const inviteEmails = strings(form.invites).map((email) => email.toLowerCase());
+    const invalidEmail = inviteEmails.find((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
+    if (invalidEmail) {
+      setError(`Enter a valid email address for “${invalidEmail}”.`);
+      return;
     }
+    createProjectIdea({
+      title: form.title.trim(),
+      problem: form.problem.trim(),
+      solution: form.solution.trim(),
+      skills: strings(form.skills),
+      inviteEmails,
+    }, { id: String(user.id), name: user.name, email: user.email });
+    setForm({ title: '', problem: '', solution: '', skills: '', invites: '' });
+    setShowForm(false);
+    setNotice('Idea shared. Invitations and updates are available in this preview.');
   };
 
-  const request = async (ideaId: string | number, message: string) => {
-    await domainAApi.ideas.requestCollaboration(ideaId, message);
-    setNotice('Collaboration request sent to the owner. The API notifies you when a decision is made.');
-    list.reload();
+  const request = (ideaId: string, message: string) => {
+    const sent = requestProjectCollaboration(ideaId, { id: String(user.id), name: user.name, email: user.email }, message);
+    setNotice(sent ? 'Collaboration request sent in this preview.' : 'You already have a pending request for this idea.');
+    return sent;
+  };
+
+  const decide = (ideaId: string, requestId: string, decision: 'Approved' | 'Declined') => {
+    const updated = decideProjectRequest(ideaId, requestId, decision);
+    setNotice(updated ? `Request ${decision.toLowerCase()}. The requester and invitees were notified in this preview.` : 'This request has already been reviewed.');
   };
 
   return <section className="workspace-module domain-a-view">
     <div className="workspace-module-heading">
-      <div><span className="workspace-eyebrow">A · LEARNING &amp; PROJECT WORK</span><h2>Project ideas &amp; collaboration</h2><p>Describe a problem, propose a solution and find people with the skills to build it.</p></div>
+      <div><span className="workspace-eyebrow">PROJECTS</span><h2>Project ideas &amp; collaboration</h2><p>Share the problem, solution and skills needed. Review collaboration requests from your ideas.</p></div>
       <CreateToggle open={showForm} onClick={() => setShowForm((value) => !value)} label="Share an idea" />
     </div>
-    <CommunicationFlow steps={[
-      { title: 'Share the opportunity', description: 'Problem, proposed solution, skills and optional invitations.', icon: Lightbulb },
-      { title: 'Request collaboration', description: 'The requester and project owner are linked in the API.', icon: Send },
-      { title: 'Owner decides', description: 'The idea owner approves or declines each request.', icon: Check },
-      { title: 'Notify participants', description: 'The server sends the decision to inbox notifications.', icon: Bell },
-    ]} />
-    {(notice || error) && <p className={error ? 'workspace-api-error' : 'workspace-notice'} role={error ? 'alert' : 'status'}>{error || notice}{notice && <Link to="/app/notifications"> Open notifications</Link>}</p>}
-    {showForm && <form className="workspace-create-form domain-form" onSubmit={(event) => void submit(event)}>
-      <div className="domain-form-title"><h3>Propose a project idea</h3><span>Invitations are routed through the KUI API.</span></div>
+    {(notice || error) && <p className={error ? 'workspace-api-error' : 'workspace-notice'} role={error ? 'alert' : 'status'}>{error || notice}</p>}
+    {notifications.length > 0 && <div className="project-preview-notifications" aria-live="polite"><b>Project updates</b>{notifications.slice(0, 3).map((item) => <p key={item.id}>{item.message}</p>)}</div>}
+    {showForm && <form className="workspace-create-form domain-form" onSubmit={submit}>
+      <div className="domain-form-title"><h3>Share a project idea</h3><span>Preview only · changes reset when the page reloads.</span></div>
       <label>Idea title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required maxLength={160} /></label>
       <label>Problem to solve<textarea rows={3} value={form.problem} onChange={(event) => setForm((value) => ({ ...value, problem: event.target.value }))} required maxLength={2000} /></label>
       <label>Proposed solution<textarea rows={3} value={form.solution} onChange={(event) => setForm((value) => ({ ...value, solution: event.target.value }))} required maxLength={2000} /></label>
       <div className="domain-form-grid">
         <label>Skills / technologies needed<input value={form.skills} onChange={(event) => setForm((value) => ({ ...value, skills: event.target.value }))} placeholder="React, UI design, Python" /></label>
-        <label>Invite university emails (optional)<input value={form.invites} onChange={(event) => setForm((value) => ({ ...value, invites: event.target.value }))} placeholder="name@students.kibu.ac.ke, …" /></label>
+        <label>Invite collaborators by email (optional)<input value={form.invites} onChange={(event) => setForm((value) => ({ ...value, invites: event.target.value }))} placeholder="name@students.kibu.ac.ke, …" /></label>
       </div>
-      <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button" disabled={submitting}>{submitting ? 'Sending to KUI API…' : 'Share idea'}</button></div>
+      <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button">Share idea</button></div>
     </form>}
-    <SearchAndPagination value={search} onSearch={(value) => { setSearch(value); setPage(1); }} page={page} hasNext={list.hasNext} onPageChange={setPage} count={list.count} />
-    {list.loading && <div className="workspace-empty">Loading project ideas from the KUI API…</div>}
-    {list.error && <div className="workspace-api-error" role="alert">{list.error}</div>}
-    {!list.loading && !list.error && list.items.length === 0 && <div className="workspace-empty"><Lightbulb size={24} /><h3>No project ideas found</h3><p>Share an idea or search for a project that needs your skills.</p></div>}
-    {!list.loading && !list.error && list.items.length > 0 && <div className="workspace-card-grid">{list.items.map((idea) => <IdeaCard key={idea.id} idea={idea} user={user} onRequest={request} onError={setError} onNotice={setNotice} />)}</div>}
+    <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ideas, problems or skills…" /></label><span className="domain-result-count">{filteredIdeas.length} ideas</span></div>
+    {!filteredIdeas.length && <div className="workspace-empty"><Lightbulb size={24} /><h3>{search.trim() || query.trim() ? 'No project ideas found' : 'No project ideas yet'}</h3><p>Share an idea or try another search.</p></div>}
+    <div className="workspace-card-grid">{filteredIdeas.map((idea) => <IdeaCard key={idea.id} idea={idea} user={user} onRequest={request} onDecision={decide} onError={setError} />)}</div>
   </section>;
 }
 
 function IdeaCard({
-  idea, user, onRequest, onError, onNotice,
+  idea, user, onRequest, onDecision, onError,
 }: {
-  idea: ProjectIdea;
+  idea: LocalProjectIdea;
   user: KuiUser;
-  onRequest: (ideaId: string | number, message: string) => Promise<void>;
+  onRequest: (ideaId: string, message: string) => boolean;
+  onDecision: (ideaId: string, requestId: string, decision: 'Approved' | 'Declined') => void;
   onError: (message: string) => void;
-  onNotice: (message: string) => void;
 }) {
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestMessage, setRequestMessage] = useState('');
-  const [sending, setSending] = useState(false);
   const [showRequests, setShowRequests] = useState(false);
-  const [savingDecision, setSavingDecision] = useState(false);
-  const skills = strings(idea.required_skills || idea.skills || idea.technologies);
-  const isOwner = ownedBy(idea, user);
-  const requestCollaboration = async (event: FormEvent) => {
+  const isOwner = idea.ownerId === String(user.id);
+  const myRequest = idea.requests.find((request) => request.requesterId === String(user.id));
+  const canRequest = !isOwner && (!myRequest || myRequest.status === 'Declined');
+  const requestCollaboration = (event: FormEvent) => {
     event.preventDefault();
-    setSending(true);
     onError('');
-    try {
-      await onRequest(idea.id, requestMessage.trim());
+    const sent = onRequest(idea.id, requestMessage.trim());
+    if (sent) {
       setRequestMessage('');
       setRequestOpen(false);
-    } catch (caught) {
-      onError(messageOf(caught, 'Unable to send the collaboration request.'));
-    } finally {
-      setSending(false);
-    }
-  };
-  const decide = async (requestId: string | number, decision: 'approve' | 'reject') => {
-    setSavingDecision(true);
-    onError('');
-    try {
-      await domainAApi.ideas.decideRequest(idea.id, requestId, decision);
-      onNotice(`Collaboration ${decision === 'approve' ? 'approved' : 'declined'}. The API has notified the requester.`);
-      setShowRequests(false);
-    } catch (caught) {
-      onError(messageOf(caught, 'Unable to record the owner decision.'));
-    } finally {
-      setSavingDecision(false);
     }
   };
 
   return <article className="workspace-record-card domain-record-card">
-    <div className="record-topline"><span className="record-type">PROJECT IDEA</span><span className="domain-status">{text(idea.status, 'Open for collaboration')}</span></div>
-    <h3>{text(idea.title || idea.name, 'Untitled idea')}</h3>
-    <p><b>Problem:</b> {text(idea.problem || idea.description, 'Problem statement not provided.')}</p>
-    <p><b>Proposed solution:</b> {text(idea.solution, 'Solution details not provided.')}</p>
-    {skills.length > 0 && <div className="record-tags">{skills.map((skill) => <span key={skill}>{skill}</span>)}</div>}
-    {idea.author && <small className="idea-owner">Proposed by {idea.author}</small>}
+    <div className="record-topline"><span className="record-type">PROJECT IDEA</span><span className="domain-status">Open for collaboration</span></div>
+    <h3>{idea.title}</h3>
+    <p><b>Problem:</b> {idea.problem}</p>
+    <p><b>Proposed solution:</b> {idea.solution}</p>
+    {idea.skills.length > 0 && <div className="record-tags">{idea.skills.map((skill) => <span key={skill}>{skill}</span>)}</div>}
+    <small className="idea-owner">Proposed by {idea.ownerName}</small>
+    {idea.invitations.length > 0 && <div className="idea-invitations"><b>Invited collaborators</b>{idea.invitations.map((invitation) => <span key={invitation.email}>{invitation.email} · {invitation.status}</span>)}</div>}
     <div className="record-actions domain-record-actions">
-      {!isOwner && <button className="workspace-primary-button" onClick={() => setRequestOpen((value) => !value)}><Users size={14} />{requestOpen ? 'Cancel request' : 'Request to collaborate'}</button>}
-      {isOwner && <button className="workspace-secondary-button" onClick={() => setShowRequests((value) => !value)}><Users size={14} />{showRequests ? 'Hide requests' : 'Review requests'}</button>}
+      {canRequest && <button className="workspace-primary-button" onClick={() => setRequestOpen((value) => !value)}><Users size={14} />{requestOpen ? 'Close request' : 'Request to collaborate'}</button>}
+      {myRequest && <span className="idea-request-status">Your request: {myRequest.status}</span>}
+      {isOwner && <button className="workspace-secondary-button" onClick={() => setShowRequests((value) => !value)}><Users size={14} />{showRequests ? 'Hide requests' : `Review requests (${idea.requests.filter((request) => request.status === 'Pending').length})`}</button>}
     </div>
     {requestOpen && <form className="domain-inline-form" onSubmit={(event) => void requestCollaboration(event)}>
       <label>Message to the idea owner<textarea rows={3} value={requestMessage} onChange={(event) => setRequestMessage(event.target.value)} required maxLength={1000} placeholder="Tell the owner how you can help…" /></label>
-      <button className="workspace-primary-button" disabled={sending}>{sending ? 'Sending…' : 'Send collaboration request'}<Send size={13} /></button>
+      <button className="workspace-primary-button">Send collaboration request<Send size={13} /></button>
     </form>}
-    {showRequests && isOwner && <IdeaRequestsPanel ideaId={idea.id} saving={savingDecision} onDecision={(requestId, decision) => void decide(requestId, decision)} onError={onError} />}
+    {showRequests && isOwner && <div className="domain-inline-form">
+      {!idea.requests.length && <small>No collaboration requests yet.</small>}
+      {idea.requests.map((request) => <div className="idea-request" key={request.id}><div><b>{request.requesterName}</b><p>{request.message}</p><small>{request.status}</small></div>{request.status === 'Pending' && <div><button className="workspace-primary-button" onClick={() => onDecision(idea.id, request.id, 'Approved')}><Check size={13} />Approve</button><button className="workspace-secondary-button" onClick={() => onDecision(idea.id, request.id, 'Declined')}><X size={13} />Decline</button></div>}</div>)}
+    </div>}
   </article>;
-}
-
-function IdeaRequestsPanel({
-  ideaId, saving, onDecision, onError,
-}: {
-  ideaId: string | number;
-  saving: boolean;
-  onDecision: (requestId: string | number, decision: 'approve' | 'reject') => void;
-  onError: (message: string) => void;
-}) {
-  const [requests, setRequests] = useState<CollaborationRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    domainAApi.ideas.requests(ideaId)
-      .then((response) => {
-        if (active) setRequests(Array.isArray(response) ? response : response.results);
-      })
-      .catch((caught: unknown) => {
-        if (active) onError(messageOf(caught, 'Unable to load collaboration requests.'));
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, [ideaId, onError]);
-  if (loading) return <div className="domain-inline-form"><small>Loading collaboration requests…</small></div>;
-  return <div className="domain-inline-form">
-    {!requests.length && <small>No pending collaboration requests.</small>}
-    {requests.map((request) => <div className="idea-request" key={request.id}>
-      <div><b>{text(request.requester_name || request.author, 'KUI member')}</b><p>{text(request.message, 'Collaboration request')}</p><small>{text(request.status, 'Pending')}</small></div>
-      {text(request.status, 'pending').toLowerCase() === 'pending' && <div><button className="workspace-primary-button" disabled={saving} onClick={() => onDecision(request.id, 'approve')}><Check size={13} />Approve</button><button className="workspace-secondary-button" disabled={saving} onClick={() => onDecision(request.id, 'reject')}><X size={13} />Decline</button></div>}
-    </div>)}
-  </div>;
 }

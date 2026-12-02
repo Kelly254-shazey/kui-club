@@ -570,3 +570,68 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .public-dark .event-search-control input{color:#fafafa}
 .public-dark .event-search-control input::placeholder{color:#929b9f}
 @media(max-width:760px){.event-search-control{width:100%;margin-top:15px}}
+
+.project-public-page .project-gallery{padding:48px clamp(24px,7vw,112px) 65px}
+.project-search-toolbar{display:flex;margin:22px 0}
+.project-search-control{width:min(100%,520px);height:42px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #e5e8ea;border-radius:6px;background:#fff;color:#747a74}
+.project-search-control:focus-within{border-color:#20c997;box-shadow:0 0 0 2px rgba(32,201,151,.12)}
+.project-search-control input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#303630;font-size:11px}
+.project-search-control button{width:24px;height:24px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#747a74;cursor:pointer}
+.project-search-control button:hover,.project-search-control button:focus-visible{background:#e5f6ef;color:#087a5a}
+.idea-public-card .project-card-body>p{height:auto;min-height:0;margin:8px 0;color:#747a74;font-size:11px;line-height:1.6}
+.idea-public-card .project-card-body>p b{color:#303630}
+.idea-public-card .project-card-body>a{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:12px;color:#087a5a;font-size:10px;font-weight:800;text-decoration:none}
+.idea-public-card .project-card-body>a:hover{color:#05694e}
+.project-empty-state{padding:40px 20px;text-align:center;border:1px dashed #d7dde1;border-radius:8px;color:#747a74;font-size:12px}
+.project-preview-notifications{padding:12px 14px;border:1px solid #ccebdd;border-radius:8px;background:#e5f6ef;color:#303630}
+.project-preview-notifications>b{font-size:12px}
+.project-preview-notifications p{margin:8px 0 0;color:#52675b;font-size:11px;line-height:1.5}
+.idea-invitations{display:grid;gap:5px;margin-top:12px;color:#747a74;font-size:10px}
+.idea-invitations>b{color:#303630}
+.idea-request-status{color:#087a5a;font-size:10px;font-weight:700}
+.public-dark .project-search-control{background:#343b34;border-color:#2b4938;color:#d1d6d8}
+.public-dark .project-search-control input{color:#fafafa}
+.public-dark .project-search-control input::placeholder{color:#929b9f}
+.public-dark .project-search-control button{color:#d1d6d8}
+.public-dark .project-search-control button:hover,.public-dark .project-search-control button:focus-visible{background:#4b534b;color:#96d9ae}
+.public-dark .idea-public-card .project-card-body>p{color:#929b9f}
+.public-dark .idea-public-card .project-card-body>p b{color:#fafafa}
+.public-dark .project-preview-notifications{background:#343b34;border-color:#2b4938;color:#fafafa}
+.public-dark .project-preview-notifications p,.public-dark .idea-invitations{color:#d1d6d8}
+.public-dark .idea-invitations>b{color:#fafafa}
+
+.project-ideas-gallery{border-top:1px solid #e5e8ea}
+.showcase-public-card{overflow:hidden}
+.showcase-public-image,.showcase-public-placeholder{width:100%;height:160px;object-fit:cover;border-radius:6px}
+.showcase-public-placeholder,.project-preview-placeholder{display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#edf4ef,#f5f5f2);color:#527260;font-size:10px;font-weight:700}
+.showcase-public-card .project-card-body>p{min-height:0;margin:8px 0 12px;font-size:10px;line-height:1.55}
+.showcase-public-card .project-card-tags{flex-wrap:wrap}
+.showcase-public-links{display:flex;align-items:center;gap:12px;min-height:28px;margin-top:8px}
+.showcase-public-links a{display:inline-flex;align-items:center;gap:4px;color:#087a5a;font-size:9px;font-weight:700;text-decoration:none}
+.showcase-public-links a:hover,.showcase-public-links a:focus-visible{color:#05694e}
+.showcase-public-links small{color:#747a74;font-size:9px}
+.showcase-public-rating{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #e5e8ea;padding-top:9px;margin-top:7px}
+.showcase-public-rating>span,.project-rating>span{display:flex;align-items:center;gap:4px;color:#087a5a;font-size:10px;font-weight:700}
+.showcase-public-rating>div,.project-rating>div{display:flex;gap:2px}
+.showcase-public-rating button,.project-rating button{display:grid;place-items:center;padding:3px;border:0;background:transparent;color:#9aa39c;cursor:pointer}
+.showcase-public-rating button:hover,.showcase-public-rating button[aria-pressed=true],.project-rating button:hover,.project-rating button.selected{color:#20a87c}
+.showcase-comments-toggle{display:flex;align-items:center;gap:5px;margin-top:7px;padding:5px 0;border:0;background:transparent;color:#087a5a;font-size:9px;font-weight:700;cursor:pointer}
+.showcase-public-comments{display:grid;gap:8px;padding:9px 0 2px}
+.showcase-public-comments>p,.project-comment{margin:0;color:#626a63;font-size:9px;line-height:1.5}
+.showcase-public-comments>p b,.project-comment b{display:block;color:#303630;margin-bottom:2px}
+.showcase-public-comments form{display:grid;gap:5px}
+.showcase-public-comments label{color:#52675b;font-size:9px;font-weight:700}
+.showcase-public-comments textarea{width:100%;resize:vertical;border:1px solid #dfe5df;border-radius:5px;padding:7px;font:inherit;color:#303630}
+.project-comment-error{color:#a3483e;font-size:9px}
+.showcase-comment-submit{justify-self:end;padding:6px 9px;border:0;border-radius:5px;background:#e5f6ef;color:#087a5a;font-size:9px;font-weight:700;cursor:pointer}
+.showcase-comment-submit:hover,.showcase-comment-submit:focus-visible{background:#20c997;color:#153d31}
+.project-preview-placeholder{height:150px;border-radius:7px;margin-bottom:12px}
+.domain-record-card .project-links>span{color:#747a74;font-size:10px}
+.public-dark .project-ideas-gallery{border-color:#2b4938}
+.public-dark .showcase-public-placeholder{background:linear-gradient(135deg,#343b34,#292e29);color:#96d9ae}
+.public-dark .showcase-public-links small,.public-dark .showcase-public-comments>p,.public-dark .project-comment{color:#b5beb6}
+.public-dark .showcase-public-comments>p b,.public-dark .project-comment b{color:#fafafa}
+.public-dark .showcase-public-rating{border-color:#2b4938}
+.public-dark .showcase-public-comments textarea{background:#292e29;border-color:#435044;color:#fafafa}
+.public-dark .showcase-public-comments label{color:#c1d2c4}
+@media(max-width:760px){.showcase-public-image,.showcase-public-placeholder{height:190px}.project-gallery-heading{gap:15px}.project-gallery-heading h2{font-size:30px}}
