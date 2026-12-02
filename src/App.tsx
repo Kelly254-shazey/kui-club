@@ -19,6 +19,7 @@ import {
 import { useAuth } from './context/AuthContext';
 import { EventsView, ForumsView, GroupsView, ReportsView } from './community/CommunityViews';
 import { registerClubEvent } from './community/eventStore';
+import { useScrollDirection } from './useScrollDirection';
 
 type WorkspacePage =
   | 'home' | 'library' | 'projects' | 'ideas' | 'forums' | 'groups'
@@ -125,6 +126,7 @@ function Workspace({ user }: { user: KuiUser }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
   const [unread, setUnread] = useState(0);
+  const headerHidden = useScrollDirection();
 
   useEffect(() => {
     if (page !== 'notifications') {
@@ -147,7 +149,7 @@ function Workspace({ user }: { user: KuiUser }) {
     <div className={`workspace ${dark ? 'workspace-dark' : ''}`}>
       <Sidebar items={visibleNav} currentPage={page} userName={user.name} userRole={user.role} unread={unread} open={menuOpen} onClose={() => setMenuOpen(false)} onSignOut={() => { logout(); navigate('/'); }} />
       <main className="workspace-main">
-        <Navbar title={activePage.title} userRole={user.role} unread={unread} query={query} dark={dark} onQueryChange={setQuery} onThemeToggle={() => setDark((value) => !value)} onMenuOpen={() => setMenuOpen(true)} />
+        <Navbar title={activePage.title} userRole={user.role} unread={unread} query={query} dark={dark} hidden={headerHidden} onQueryChange={setQuery} onThemeToggle={() => setDark((value) => !value)} onMenuOpen={() => setMenuOpen(true)} />
         <div className="workspace-content">
           <Routes>
             <Route index element={<Dashboard user={user} />} />

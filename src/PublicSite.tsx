@@ -12,6 +12,7 @@ import { toggleClubEventRegistration, useClubEvents } from './community/eventSto
 import { useAuth } from './context/AuthContext';
 import { useProjectIdeas } from './domainA/projectIdeasStore';
 import { addShowcaseComment, rateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './domainA/projectShowcaseStore';
+import { useScrollDirection } from './useScrollDirection';
 
 type PublicPage = 'home' | 'about' | 'resources' | 'events' | 'projects' | 'membership' | 'contact';
 const publicResourceCategories = ['Lecture notes', 'Past papers', 'Journals', 'Tutorials', 'Practicals', 'Video tutorial'];
@@ -32,6 +33,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const navHidden = useScrollDirection(!menuOpen);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
   const title = publicLinks.find((link) => link.to === `/${page === 'home' ? '' : page}`)?.label || 'KUI';
 
@@ -41,7 +43,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
 
   return (
     <div className={`public-site ${dark ? 'public-dark' : ''}`}>
-      <header className="public-nav">
+      <header className={`public-nav${navHidden ? ' public-nav-hidden' : ''}`}>
         <Link className="public-brand" to="/" aria-label="KUI home">
           <BrandLogo className="public-logo-image" />
           <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>

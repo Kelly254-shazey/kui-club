@@ -645,3 +645,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .public-dark .domain-ecosystem-grid article:hover>span,.public-dark .domain-ecosystem-grid article:focus-within>span{background:#173d33;color:#63e0b5}
 .public-dark .domain-ecosystem-grid article:hover h3,.public-dark .domain-ecosystem-grid article:focus-within h3{color:#96d9ae}
 @media(prefers-reduced-motion:reduce){.domain-ecosystem-grid article,.domain-ecosystem-grid article>span{transition:none}}
+
+.public-nav,.workspace-header{transition:transform .28s ease}
+.public-nav-hidden,.workspace-header-hidden{transform:translateY(calc(-100% - 2px));pointer-events:none}
+.public-nav-hidden:focus-within,.workspace-header-hidden:focus-within{transform:translateY(0);pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.public-nav,.workspace-header{transition:none}}
+
+html{overscroll-behavior-y:contain}

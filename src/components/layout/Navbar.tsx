@@ -3,18 +3,19 @@ import { Link } from 'react-router-dom';
 import type { UserRole } from '../../api/endpoints';
 
 export default function Navbar({
-  title, userRole, unread, query, dark, onQueryChange, onThemeToggle, onMenuOpen,
+  title, userRole, unread, query, dark, hidden, onQueryChange, onThemeToggle, onMenuOpen,
 }: {
   title: string;
   userRole: UserRole;
   unread: number;
   query: string;
   dark: boolean;
+  hidden: boolean;
   onQueryChange: (value: string) => void;
   onThemeToggle: () => void;
   onMenuOpen: () => void;
 }) {
-  return <header className="workspace-header">
+  return <header className={`workspace-header${hidden ? ' workspace-header-hidden' : ''}`}>
     <button className="workspace-icon-button workspace-menu-button" onClick={onMenuOpen} aria-label="Open menu"><Menu size={20} /></button>
     <div className="workspace-heading"><span>KUI COMMUNITY</span><h1>{title}</h1></div>
     <label className="workspace-search"><Search size={16} /><input value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search this page" /></label>
