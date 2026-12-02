@@ -72,7 +72,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
       </main>
       <footer className="public-footer">
         <div className="public-footer-main">
-          <Link className="public-brand" to="/">
+          <Link className="public-brand" to="/" onClick={() => window.scrollTo(0, 0)}>
             <BrandLogo className="public-logo-image" />
             <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
           </Link>
