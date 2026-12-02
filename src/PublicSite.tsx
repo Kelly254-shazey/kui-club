@@ -84,7 +84,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
             {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)}>{label}</Link>)}
           </nav>
           <p>Building an inclusive technology community at Kibabii University.</p>
-          <div className="public-socials"><Link to="/contact" aria-label="Contact KUI"><Mail size={18} /></Link><Link to="/projects" aria-label="Explore club projects"><Code2 size={18} /></Link><Link to="/events" aria-label="Explore club events"><CalendarDays size={18} /></Link></div>
+          <div className="public-socials"><Link to="/contact" aria-label="Contact KUI" data-tooltip="Contact KUI"><Mail size={18} /></Link><Link to="/projects" aria-label="Explore club projects" data-tooltip="Explore club projects"><Code2 size={18} /></Link><Link to="/events" aria-label="Explore club events" data-tooltip="Explore club events"><CalendarDays size={18} /></Link></div>
         </div>
         <div className="public-footer-bottom"><span>© {new Date().getFullYear()} Kibabii University Informatics Club</span><span>Learn · Build · Share</span></div>
       </footer>

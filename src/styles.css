@@ -544,3 +544,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .reference-hero .public-outline-link{color:#edf2f4!important}
 .public-socials a{border-color:rgba(32,201,151,.36);background:linear-gradient(135deg,rgba(32,201,151,.18),rgba(32,201,151,.015));color:#20c997;box-shadow:0 0 18px rgba(32,201,151,.12);transition:background .18s,border-color .18s,box-shadow .18s}
 .public-socials a:hover{border-color:#20c997;background:linear-gradient(135deg,rgba(32,201,151,.32),rgba(32,201,151,.06));box-shadow:0 0 22px rgba(32,201,151,.2)}
+.public-footer-links a{transition:color .18s ease}
+.public-footer-links a:hover,.public-footer-links a:focus-visible{color:#20c997}
+.public-socials a{position:relative}
+.public-socials a:hover,.public-socials a:focus-visible{color:#20c997}
+.public-socials a::after{content:attr(data-tooltip);position:absolute;z-index:5;left:50%;bottom:calc(100% + 9px);padding:7px 10px;border:1px solid rgba(32,201,151,.45);border-radius:5px;background:#303a32;color:#e5f6ef;font-size:10px;font-weight:700;line-height:1;white-space:nowrap;pointer-events:none;visibility:hidden;opacity:0;transform:translate(-50%,4px);transition:opacity .16s ease,transform .16s ease,visibility .16s}
+.public-socials a:hover::after,.public-socials a:focus-visible::after{visibility:visible;opacity:1;transform:translate(-50%,0)}
+.public-socials a:last-child::after{left:auto;right:0;transform:translateY(4px)}
+.public-socials a:last-child:hover::after,.public-socials a:last-child:focus-visible::after{transform:translateY(0)}
