@@ -311,10 +311,6 @@ function AboutPage() {
 function MembershipPage() {
   return (
     <>
-      <section className="membership-hero">
-        <div><span className="public-kicker"><span /> WHY MEMBERSHIP MATTERS</span><h1>Build more.<br />Belong more.</h1><p>Meet people, take on meaningful projects and grow with the technology community at Kibabii University.</p><div className="public-hero-actions"><Link className="public-join public-join-large" to="/register">Explore membership <ArrowRight size={17} /></Link><Link className="membership-text-link" to="#membership-options">See the benefits</Link></div><small><CheckCircle2 size={13} /> Membership supports learning, projects and campus opportunities.</small></div>
-        <div className="membership-hero-photo"><img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=85" alt="Students working together" /><div><Users size={20} /><b>Find your<br />people.</b><small>Make your ideas real with a team.</small><span>People</span></div></div>
-      </section>
       <section className="membership-why">
         <div className="membership-title"><span className="public-eyebrow">WHY BECOME A MEMBER</span><h2>More than a club.<br />A place to grow.</h2><p>Membership brings your classroom learning, your interests and your next project into one community.</p></div>
         <div className="membership-benefit-grid">
