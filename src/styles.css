@@ -552,3 +552,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .public-socials a:hover::after,.public-socials a:focus-visible::after{visibility:visible;opacity:1;transform:translate(-50%,0)}
 .public-socials a:last-child::after{left:auto;right:0;transform:translateY(4px)}
 .public-socials a:last-child:hover::after,.public-socials a:last-child:focus-visible::after{transform:translateY(0)}
+.event-filter-row button:hover,.event-filter-row button:focus-visible{background:#e5f6ef;border-color:#bfe7d2;color:#2f765c}
+.public-dark .event-filter-row button:hover,.public-dark .event-filter-row button:focus-visible{background:#dff4e8;border-color:#b9e3cb;color:#285f49}
+.event-search-control{width:260px;height:38px;border:1px solid #e5e8ea;border-radius:6px;background:#fff;display:flex;align-items:center;gap:7px;padding:0 10px;color:#879690}
+.event-search-control:focus-within{border-color:#20c997;box-shadow:0 0 0 2px rgba(32,201,151,.12)}
+.event-search-control input{min-width:0}
+.event-search-clear{width:24px;height:24px;flex:none;display:grid;place-items:center;border:0;border-radius:50%;background:transparent;color:#747a74;cursor:pointer}
+.event-search-clear:hover,.event-search-clear:focus-visible{background:#e5f6ef;color:#087a5a}
+.public-dark .event-search-control{background:#343b34;border-color:#2b4938;color:#d1d6d8}
+.public-dark .event-search-clear{color:#d1d6d8}
+.public-dark .event-search-clear:hover,.public-dark .event-search-clear:focus-visible{background:#4b534b;color:#96d9ae}
+.event-register-button,.record-actions .event-registration-action{transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.event-register-button:hover,.event-register-button:focus-visible,.record-actions .event-registration-action:hover,.record-actions .event-registration-action:focus-visible,.event-register-button.is-registered,.record-actions .event-registration-action.is-registered{background:#20c997;color:#153d31}
+.event-register-button:hover,.event-register-button:focus-visible,.record-actions .event-registration-action:hover,.record-actions .event-registration-action:focus-visible{box-shadow:0 0 0 2px rgba(32,201,151,.2)}
+.event-register-button:active,.record-actions .event-registration-action:active{background:#18b886;color:#12372d}
+.record-actions .event-registration-action{padding:6px 9px;border-radius:5px}
+.public-dark .event-search-control input{color:#fafafa}
+.public-dark .event-search-control input::placeholder{color:#929b9f}
+@media(max-width:760px){.event-search-control{width:100%;margin-top:15px}}
