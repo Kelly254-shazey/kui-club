@@ -282,7 +282,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 
 .reference-hero,.membership-hero,.project-public-hero,.event-public-hero{position:relative;isolation:isolate;overflow:hidden}
 .reference-hero::before,.membership-hero::before,.project-public-hero::before,.event-public-hero::before{content:"";position:absolute;inset:0;z-index:-1;background-position:center;background-size:cover;background-repeat:no-repeat}
-.reference-hero::before{background-image:linear-gradient(90deg,rgba(48,54,48,.94) 0%,rgba(48,54,48,.88) 45%,rgba(48,54,48,.64) 100%),url("https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=2000&q=85")}
+.reference-hero::before{background-image:linear-gradient(90deg,rgba(48,54,48,.82) 0%,rgba(48,54,48,.7) 45%,rgba(48,54,48,.5) 100%),url("https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=2000&q=85")}
 .membership-hero::before{background-image:linear-gradient(90deg,rgba(48,54,48,.94) 0%,rgba(48,54,48,.83) 53%,rgba(48,54,48,.57) 100%),url("https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=2000&q=85")}
 .project-public-hero::before{background-image:linear-gradient(90deg,rgba(250,250,250,.35) 0%,rgba(250,250,250,.18) 50%,rgba(243,244,245,.08) 100%),url("https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=2000&q=85")}
 .event-public-hero::before{background-image:linear-gradient(90deg,rgba(48,54,48,.95) 0%,rgba(48,54,48,.87) 50%,rgba(48,54,48,.64) 100%),url("https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=2000&q=85")}
@@ -653,3 +653,126 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 @media(prefers-reduced-motion:reduce){.public-nav,.workspace-header{transition:none}}
 
 html{overscroll-behavior-y:contain}
+
+/* Shared smoky-neutral surfaces across public, workspace, and auth screens. */
+:root{
+  --smoke-page:#e9ebe9;
+  --smoke-panel:#f2f4f2;
+  --smoke-raised:#f7f8f7;
+  --smoke-line:#d5dad6;
+  --bg:var(--smoke-page);
+  --panel:var(--smoke-panel);
+  --text:#303630;
+  --muted:#68716b;
+  --line:var(--smoke-line);
+  background:var(--smoke-page);
+}
+body{background:var(--smoke-page)}
+
+.public-site:not(.public-dark){
+  --pub-bg:var(--smoke-page);
+  --pub-panel:var(--smoke-panel);
+  --pub-line:var(--smoke-line);
+  --pub-muted:#68716b;
+  --pub-ink:#303630;
+  background:radial-gradient(circle at 84% 8%,rgba(211,216,212,.42),transparent 24rem),var(--pub-bg);
+}
+.public-site:not(.public-dark) .public-nav{background:rgba(233,235,233,.96)!important;border-bottom-color:var(--smoke-line)!important}
+.public-site:not(.public-dark) :is(.reference-section,.reference-project-section,.reference-events-section,.event-public-page,.event-explore,.project-public-page,.project-gallery,.membership-why,.membership-options,.membership-next,.membership-final-cta,.reference-next,.reference-strip,.public-inner-page,.public-resource-page,.public-resource-content){
+  background-color:var(--smoke-page);
+}
+.public-site:not(.public-dark) :is(.reference-hero,.reference-next,.membership-next,.membership-final-cta,.workspace-welcome,.workspace-membership-banner){
+  background-color:#e2e5e2;
+  border-color:var(--smoke-line);
+}
+.public-site:not(.public-dark) :is(.reference-feature-grid article,.reference-event-card,.reference-project-card,.domain-ecosystem-grid article,.domain-ecosystem-pipeline,.public-resource-contribute,.public-resource-card,.public-resource-storage-note,.project-public-card,.event-public-card,.membership-plan,.membership-benefit-grid article,.membership-next>div:first-child b,.membership-next-steps li,.public-contact-form,.public-pillars article:not(.pillar-featured),.public-story-card,.member-benefits>div){
+  background-color:var(--smoke-panel);
+  border-color:var(--smoke-line);
+}
+.public-site:not(.public-dark) :is(.event-search-control,.project-search-control,.project-gallery-toolbar label,.project-gallery-toolbar button,.event-explore-heading label,.event-filter-row button,.membership-period){
+  background-color:var(--smoke-raised);
+  border-color:var(--smoke-line);
+}
+
+.workspace:not(.workspace-dark){
+  --ws-bg:var(--smoke-page);
+  --ws-panel:var(--smoke-panel);
+  --ws-ink:#303630;
+  --ws-muted:#68716b;
+  --ws-line:var(--smoke-line);
+  --ws-soft:#e0e8e2;
+  background:radial-gradient(circle at 100% 0,rgba(211,216,212,.34),transparent 32rem),var(--ws-bg);
+}
+.workspace:not(.workspace-dark) .workspace-sidebar{background:#e2e5e2;color:#303630;border-right-color:var(--smoke-line)}
+.workspace:not(.workspace-dark) :is(.workspace-header,.workspace-stat-card,.workspace-shortcut,.workspace-record-card,.workspace-create-form,.workspace-setting-row,.workspace-module,.domain-inline-form,.domain-search,.workspace-secondary-button){
+  background-color:var(--smoke-panel);
+  border-color:var(--smoke-line);
+}
+.workspace:not(.workspace-dark) .workspace-header{background-color:#e2e5e2}
+.workspace:not(.workspace-dark) :is(.workspace-create-form input,.workspace-create-form textarea,.workspace-create-form select,.workspace-search input,.domain-search input,.domain-form input,.domain-form textarea,.domain-form select){
+  background-color:var(--smoke-raised);
+  border-color:var(--smoke-line);
+}
+
+.public-site.public-dark{
+  --pub-bg:#272c29;
+  --pub-panel:#303632;
+  --pub-line:#46504a;
+  --pub-muted:#a0aaa3;
+  background:radial-gradient(circle at 84% 8%,rgba(58,72,65,.2),transparent 24rem),var(--pub-bg);
+}
+.public-site.public-dark :is(.reference-section,.reference-project-section,.reference-events-section,.event-public-page,.event-explore,.project-public-page,.project-gallery,.membership-why,.membership-options,.membership-next,.membership-final-cta,.reference-next,.reference-strip,.public-inner-page,.public-resource-page,.public-resource-content){
+  background-color:var(--pub-bg);
+}
+.public-site.public-dark :is(.reference-feature-grid article,.reference-event-card,.reference-project-card,.domain-ecosystem-grid article,.domain-ecosystem-pipeline,.public-resource-contribute,.public-resource-card,.public-resource-storage-note,.project-public-card,.event-public-card,.membership-plan,.membership-benefit-grid article,.membership-next>div:first-child b,.membership-next-steps li,.public-contact-form,.public-pillars article:not(.pillar-featured),.public-story-card,.member-benefits>div){
+  background-color:var(--pub-panel);
+  border-color:var(--pub-line);
+}
+.public-site.public-dark :is(.reference-hero,.membership-hero,.reference-next,.reference-strip,.membership-final-cta){
+  background:linear-gradient(135deg,rgba(255,255,255,.04),transparent 52%),var(--pub-panel);
+  border-color:var(--pub-line);
+  color:#f2f4f2;
+}
+.public-site.public-dark :is(.reference-hero-copy h1,.reference-next h2,.reference-strip b,.membership-hero h1,.membership-final-cta h2){color:#f2f4f2}
+.public-site.public-dark :is(.reference-hero-copy>p,.reference-strip p,.reference-strip span,.reference-next p,.membership-hero p,.membership-final-cta p){color:var(--pub-muted)}
+.public-site.public-dark .reference-hero .public-outline-link{color:#96d9ae}
+.authform{background:rgba(242,244,242,.97);border-color:rgba(213,218,214,.9)}
+
+.workspace.workspace-dark{
+  --ws-bg:#272c29;
+  --ws-panel:#303632;
+  --ws-ink:#e8ece9;
+  --ws-muted:#a0aaa3;
+  --ws-line:#46504a;
+  --ws-soft:#1d4435;
+  background:radial-gradient(circle at 100% 0,rgba(58,72,65,.2),transparent 32rem),var(--ws-bg);
+}
+.workspace.workspace-dark .workspace-sidebar{background:#222724;color:#e8ece9;border-right-color:var(--ws-line)}
+.workspace.workspace-dark :is(.workspace-header,.workspace-stat-card,.workspace-shortcut,.workspace-record-card,.workspace-create-form,.workspace-setting-row,.workspace-module,.domain-inline-form,.domain-search,.workspace-secondary-button){
+  background-color:var(--ws-panel);
+  border-color:var(--ws-line);
+}
+.workspace.workspace-dark .workspace-header{background-color:#2d332f}
+.workspace.workspace-dark :is(.workspace-create-form input,.workspace-create-form textarea,.workspace-create-form select,.workspace-search input,.domain-search input,.domain-form input,.domain-form textarea,.domain-form select){
+  background-color:#272c29;
+  border-color:var(--ws-line);
+}
+.workspace.workspace-dark .workspace-brand,.workspace.workspace-dark .workspace-nav-link,.workspace.workspace-dark .workspace-account b{color:var(--ws-ink)}
+.workspace.workspace-dark .workspace-nav-link:hover{background:#39433c;color:#f5f7f5}
+.workspace.workspace-dark .workspace-nav-link.selected{background:#173d33!important;color:#e8ece9!important}
+
+.reference-hero::before,.membership-hero::before,.project-public-hero::before,.event-public-hero::before{
+  filter:grayscale(.2) saturate(.72) contrast(.94);
+}
+.public-site :is(.reference-hero-photo img,.membership-hero-photo img,.reference-project-preview img,.reference-event-image img,.event-feature-card img,.event-public-image img,.showcase-public-image),
+.workspace :is(.project-preview-image,.showcase-public-image){
+  filter:grayscale(.16) saturate(.76) contrast(.95);
+}
+.public-site.public-dark :is(.reference-hero-photo img,.membership-hero-photo img,.reference-project-preview img,.reference-event-image img,.event-feature-card img,.event-public-image img,.showcase-public-image),
+.workspace.workspace-dark :is(.project-preview-image,.showcase-public-image){
+  filter:grayscale(.22) saturate(.68) brightness(.9) contrast(.93);
+}
+.authvisual{background-image:linear-gradient(145deg,rgba(50,56,52,.94),rgba(63,69,64,.82)),url("https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1400&q=85")}
+.authformwrap{background-image:linear-gradient(145deg,rgba(112,118,113,.43),rgba(82,88,83,.48)),url("https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1600&q=85")}
+.workspace-welcome{background-image:linear-gradient(100deg,rgba(50,56,52,.96),rgba(63,69,64,.84)),url("https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1600&q=85")}
+.reference-hero::before{filter:grayscale(.1) saturate(.84) contrast(.97)}
