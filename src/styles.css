@@ -635,3 +635,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .public-dark .showcase-public-comments textarea{background:#292e29;border-color:#435044;color:#fafafa}
 .public-dark .showcase-public-comments label{color:#c1d2c4}
 @media(max-width:760px){.showcase-public-image,.showcase-public-placeholder{height:190px}.project-gallery-heading{gap:15px}.project-gallery-heading h2{font-size:30px}}
+
+.domain-ecosystem-grid article{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.domain-ecosystem-grid article:hover,.domain-ecosystem-grid article:focus-within{transform:translateY(-4px);border-color:#48d5a5;box-shadow:0 12px 26px rgba(32,168,124,.14)}
+.domain-ecosystem-grid article>span{transition:background-color .18s ease,color .18s ease,transform .18s ease}
+.domain-ecosystem-grid article:hover>span,.domain-ecosystem-grid article:focus-within>span{background:#d5f3e7;color:#087a5a;transform:scale(1.06)}
+.domain-ecosystem-grid article:hover h3,.domain-ecosystem-grid article:focus-within h3{color:#087a5a}
+.public-dark .domain-ecosystem-grid article:hover,.public-dark .domain-ecosystem-grid article:focus-within{border-color:#48d5a5;box-shadow:0 12px 26px rgba(0,0,0,.24)}
+.public-dark .domain-ecosystem-grid article:hover>span,.public-dark .domain-ecosystem-grid article:focus-within>span{background:#173d33;color:#63e0b5}
+.public-dark .domain-ecosystem-grid article:hover h3,.public-dark .domain-ecosystem-grid article:focus-within h3{color:#96d9ae}
+@media(prefers-reduced-motion:reduce){.domain-ecosystem-grid article,.domain-ecosystem-grid article>span{transition:none}}
