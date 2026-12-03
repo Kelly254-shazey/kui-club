@@ -42,7 +42,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
   }, [dark]);
 
   return (
-    <div className={`public-site ${dark ? 'public-dark' : ''}`}>
+    <div className={`public-site ${page === 'home' ? 'public-home' : ''} ${page === 'events' ? 'public-events' : ''} ${dark ? 'public-dark' : ''}`}>
       <header className={`public-nav${navHidden ? ' public-nav-hidden' : ''}`}>
         <Link className="public-brand" to="/" aria-label="KUI home">
           <BrandLogo className="public-logo-image" />
@@ -101,6 +101,11 @@ function HomePage() {
             <Link className="public-outline-link" to="/membership">Join the club <ArrowRight size={17} /></Link>
           </div>
           <div className="public-hero-proof"><div className="proof-avatars"><i>A</i><i>M</i><i>+</i></div><span>A space for every kind of builder.</span></div>
+          <div className="public-hero-highlights" aria-label="What you can do at KUI">
+            <span><CheckCircle2 size={15} />Learn together</span>
+            <span><CheckCircle2 size={15} />Build real projects</span>
+            <span><CheckCircle2 size={15} />Find your community</span>
+          </div>
         </div>
         <div className="reference-hero-photo">
           <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=85" alt="University students collaborating" />
@@ -412,12 +417,23 @@ function CollectionPage({ page, user }: { page: 'events' | 'projects'; user: Kui
   });
   return (
     <section className="event-public-page">
-      <div className="event-explore"><div className="event-explore-heading"><div><span className="public-eyebrow">THE EVENT LINEUP</span><h2>Explore what’s happening</h2><p>Find your next opportunity to learn, collaborate and meet the community.</p></div><div className="event-search-control"><Search size={14} /><input aria-label="Search events" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search events, topics, places…" />{query && <button className="event-search-clear" type="button" aria-label="Clear event search" onClick={() => setQuery('')}><X size={14} /></button>}</div></div><div className="event-filter-row"><span>Showing {filteredEvents.length} events</span><div>{eventChips.map((chip) => <button key={chip} type="button" className={filter === chip ? 'active' : ''} aria-pressed={filter === chip} onClick={() => setFilter(chip)}>{chip}</button>)}</div></div>
+      <header className="event-public-intro">
+        <span className="event-intro-eyebrow">FEATURED EVENTS</span>
+        <h1>Discover Your Next<br /><em>Learning Adventure</em></h1>
+        <p>Find hands-on workshops, inspiring talks and opportunities to build with the KUI community.</p>
+        <span className="event-intro-rule" aria-hidden="true" />
+      </header>
+      <div className="event-explore">
+        <div className="event-explore-heading">
+          <div><span className="public-eyebrow">THE EVENT LINEUP</span><h2>Explore what’s happening</h2><p>Find your next opportunity to learn, collaborate and meet the community.</p></div>
+          <div className="event-search-control"><Search size={14} /><input aria-label="Search events" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search events, topics, places…" />{query && <button className="event-search-clear" type="button" aria-label="Clear event search" onClick={() => setQuery('')}><X size={14} /></button>}</div>
+        </div>
+        <div className="event-filter-row"><span>Showing {filteredEvents.length} events</span><div>{eventChips.map((chip) => <button key={chip} type="button" className={filter === chip ? 'active' : ''} aria-pressed={filter === chip} onClick={() => setFilter(chip)}>{chip}</button>)}</div></div>
         {filteredEvents.length ? <div className="event-card-grid">{filteredEvents.map((event) => {
           const date = new Date(`${event.date}T00:00:00`);
           const dateParts = [new Intl.DateTimeFormat('en', { day: '2-digit' }).format(date), new Intl.DateTimeFormat('en', { month: 'short' }).format(date).toUpperCase()];
           const imageId = event.category === 'Hackathon' ? '1517245386807-bb43f82c33c4' : event.category === 'Talk' || event.category === 'Seminar' ? '1521737604893-d14cc237f11d' : event.format === 'Outdoor' ? '1531482615713-2afd69097998' : '1522202176988-66273c2fd55f';
-          return <article className="event-public-card" key={event.id}><div className="event-public-image"><img src={`https://images.unsplash.com/photo-${imageId}?auto=format&fit=crop&w=700&q=82`} alt="" /><span className="event-date-card"><b>{dateParts[0]}</b><small>{dateParts[1]}</small></span></div><div className="event-public-body"><div><span>{event.category}</span><small>{event.status}</small></div><h3>{event.title}</h3><p>{event.description}</p><div><p><Clock size={12} />{event.time}</p><p><MapPin size={12} />{event.format} · {event.location}</p></div><div className="event-public-register"><small>{event.registrations} registered</small><button className={`event-register-button${event.registered ? ' is-registered' : ''}`} onClick={() => handleEventRegistration(event.id)} disabled={event.status === 'Cancelled' && !event.registered}>{event.status === 'Cancelled' && !event.registered ? 'Cancelled' : event.registered ? 'Cancel registration' : 'Register'}</button></div></div></article>;
+          return <article className="event-public-card" data-category={event.category} data-status={event.status} key={event.id}><div className="event-public-image"><img src={`https://images.unsplash.com/photo-${imageId}?auto=format&fit=crop&w=1000&q=85`} alt="" /><span className="event-date-card"><b>{dateParts[0]}</b><small>{dateParts[1]}</small></span></div><div className="event-public-body"><div><span>{event.category}</span><small>{event.status}</small></div><h3>{event.title}</h3><p>{event.description}</p><div><p><Clock size={14} />{event.time}</p><p><MapPin size={14} />{event.format} · {event.location}</p></div><div className="event-public-register"><small>{event.registrations} registered</small><button className={`event-register-button${event.registered ? ' is-registered' : ''}`} onClick={() => handleEventRegistration(event.id)} disabled={event.status === 'Cancelled' && !event.registered}>{event.status === 'Cancelled' && !event.registered ? 'Cancelled' : event.registered ? 'Cancel registration' : 'Register'} <ArrowRight size={14} /></button></div></div></article>;
         })}</div> : <div className="event-empty-state">No events match these filters. Try another category or search.</div>}
       </div>
     </section>
