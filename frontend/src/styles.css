@@ -1325,3 +1325,71 @@ html,body,#root{background:#f7fbf9;color:#102d32}
 .public-site .public-footer-links a:is(:hover,:focus-visible,:active,.current,[aria-current="page"]){
   color:var(--kui-teal)!important;
 }
+.public-home .reference-feature-grid article,
+.public-home .domain-ecosystem-grid article,
+.public-home .reference-event-card,
+.public-home .reference-project-card{
+  transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s ease,border-color .32s ease;
+}
+.public-home .reference-feature-grid article:is(:hover,:focus-within),
+.public-home .domain-ecosystem-grid article:is(:hover,:focus-within),
+.public-home .reference-event-card:is(:hover,:focus-within),
+.public-home .reference-project-card:is(:hover,:focus-within){
+  position:relative;
+  z-index:1;
+  transform:translateY(-6px);
+  border-color:#48d5a5;
+  box-shadow:0 16px 34px rgba(8,44,54,.14);
+}
+.public-home .reference-event-image,
+.public-home .reference-project-preview{
+  overflow:hidden;
+}
+.public-home .reference-event-image img,
+.public-home .reference-project-preview img{
+  transition:transform .65s cubic-bezier(.2,.8,.2,1);
+}
+.public-home .reference-event-card:is(:hover,:focus-within) .reference-event-image img,
+.public-home .reference-project-card:is(:hover,:focus-within) .reference-project-preview img{
+  transform:scale(1.08);
+}
+.public-home .reference-feature-grid article>span{
+  transition:transform .32s cubic-bezier(.2,.8,.2,1);
+}
+.public-home .reference-feature-grid article:is(:hover,:focus-within)>span{
+  transform:scale(1.08);
+}
+.public-home .domain-ecosystem-grid article>span{
+  transition:transform .32s cubic-bezier(.2,.8,.2,1);
+}
+.public-home .domain-ecosystem-grid article:is(:hover,:focus-within)>span{
+  transform:scale(1.08);
+}
+@media(prefers-reduced-motion:reduce){
+  .public-home .reference-feature-grid article,
+  .public-home .domain-ecosystem-grid article,
+  .public-home .reference-event-card,
+  .public-home .reference-project-card{
+    transition-duration:.15s!important;
+  }
+  .public-home .reference-event-image img,
+  .public-home .reference-project-preview img,
+  .public-home .reference-feature-grid article>span,
+  .public-home .domain-ecosystem-grid article>span{
+    transition-duration:.15s!important;
+  }
+  .public-home .reference-feature-grid article:is(:hover,:focus-within),
+  .public-home .domain-ecosystem-grid article:is(:hover,:focus-within),
+  .public-home .reference-event-card:is(:hover,:focus-within),
+  .public-home .reference-project-card:is(:hover,:focus-within){
+    transform:translateY(-2px);
+  }
+  .public-home .reference-feature-grid article:is(:hover,:focus-within)>span,
+  .public-home .domain-ecosystem-grid article:is(:hover,:focus-within)>span{
+    transform:scale(1.03);
+  }
+  .public-home .reference-event-card:is(:hover,:focus-within) .reference-event-image img,
+  .public-home .reference-project-card:is(:hover,:focus-within) .reference-project-preview img{
+    transform:scale(1.03);
+  }
+}
