@@ -1,29 +1,33 @@
 # KUI Informatics Club frontend
 
-Responsive React + TypeScript + Vite frontend for the Kibabii University Informatics Club. It includes a public club website and a JWT-authenticated member workspace. This project changes the frontend only; it does not implement or modify the backend.
+Responsive React + TypeScript + Vite frontend for the Kibabii University Informatics Club. It includes a public club website and a member workspace authenticated with Laravel Sanctum bearer tokens. This project changes the frontend only; it does not implement or modify the backend.
 
 ## Run locally
 
 1. Use Node.js 20 or newer.
 2. Install packages: `npm install`
-3. Copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL` to the backend API root (for example `http://localhost:8000/api/v1`).
+3. Copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL` to the backend API root (for example `http://127.0.0.1:8000/api/v1`).
 4. Start Vite: `npm run dev`
 5. Verify the production build: `npm run build`
 
-In development, configure the backend to allow the Vite origin via CORS. Requests send credentials and bearer access tokens. The API client refreshes access tokens after a 401 when a refresh token is available; protected mutations and role checks must still be enforced on the server.
+In development, configure the backend to allow the Vite origin via CORS. Requests send bearer access tokens. Laravel does not expose a refresh-token endpoint; a 401 clears the local session and returns the user to login. Protected mutations and role checks must still be enforced on the server.
 
 ## Frontend routes
 
 - Public: `/`, `/about`, `/resources`, `/events`, `/projects`, `/membership`, `/contact`
-- Auth: `/login`, `/register`
+- Auth: `/login`, `/register`, `/verify-email`, `/reset-password`
 - Member workspace: `/app` with resource library, projects, ideas, forums, groups, events, membership, notifications, profile, reports and settings
 - Restricted operations: `/app/admin` (Admin and Super Admin UI roles)
 
 ## API contract adapter
 
-All API paths are centralized in `src/api/endpoints.ts`; the fetch/JWT implementation is in `src/api/client.ts`. Expected API operations are:
+All API paths are centralized in `src/api/endpoints.ts`; bearer token handling and Laravel validation errors are in `src/api/client.ts`. Authentication uses these Laravel routes:
 
-- `POST /auth/login/`, `POST /auth/register/`, `POST /auth/refresh/`, `GET /auth/me/`, `GET /auth/departments/`, `POST /auth/password/reset/`, `POST /auth/password/reset/confirm/`
+- `GET /departments`, `POST /auth/register`, `POST /auth/login`, `POST /auth/verify-email`, `POST /auth/resend-verification`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `POST /auth/logout`, and authenticated `GET /users/profile` (all under `/api/v1`)
+
+Registration requires `registration_no`, `email`, `first_name`, `last_name`, `department_id`, `password`, and `password_confirmation`. Login requires `registration_no` and `password`. Department options come from `GET /departments`; resend verification accepts the account email.
+
+Other frontend API operations currently target the routes described below and may need adapter updates to match the Laravel routes where they differ:
 - `GET /resources/?search=…&page=…` (public catalog; only published/approved content should be returned to guests), `POST /resources/` or `POST /resources/upload/`, `GET /resources/:id/download/` (returns an API-authorized `download_url`), `POST /resources/:id/report/`
 - `GET|POST /projects/`, `PATCH /projects/:id/`, `POST /projects/:id/rate/`, `GET|POST /projects/:id/comments/`
 - `GET|POST /ideas/`, `POST /ideas/:id/collaborate/`, `GET /ideas/:id/collaboration-requests/`, `POST /ideas/:id/collaboration-requests/:requestId/decision/`
@@ -36,9 +40,9 @@ All API paths are centralized in `src/api/endpoints.ts`; the fetch/JWT implement
 - `GET /admin/users/`, `GET /admin/departments/`, `GET /admin/reports/`, `GET /admin/audit-logs/`, `POST /admin/users/:id/roles/`, `POST /admin/departments/:id/approve/`, `POST /admin/reports/:id/decision/`
 - `POST /contact/`
 
-Authentication supports `{access, refresh, user}` (also `access_token` / `refresh_token`). Paginated list endpoints may return either an array or `{results, count, next}`. If the existing backend uses different paths, field names, or response wrappers, adjust the frontend adapter to match its published API contract; no backend routes or data models are added here.
+Login returns a Sanctum `access_token` inside the `data` object. The client stores it in session storage and sends it as a bearer token. Paginated list endpoints may return either an array or `{results, count, next}`.
 
-Password reset is confirmed through a single-use token sent to the user's university email. Configure the reset email link to open `/reset-password?token=…`; the user chooses and confirms a new password there, and the frontend submits `{token, password}` to `/auth/password/reset/confirm/`. The request page only confirms that instructions were sent and never resets an account from an email address alone.
+Password reset uses a single-use token link sent to the user's university email. The reset page accepts `/reset-password?token=…` and submits the token, password, and password confirmation to Laravel. The forgot-password response does not include the token.
 
 ### Domain A resource and project flow
 

@@ -15,9 +15,25 @@ export interface KuiUser {
 export interface AuthResponse {
   access?: string;
   access_token?: string;
-  refresh?: string;
-  refresh_token?: string;
   user?: KuiUser;
+  data?: {
+    access_token?: string;
+    user?: {
+      user_id: number | string;
+      registration_no?: string;
+      email: string;
+      first_name?: string;
+      last_name?: string;
+      display_name?: string | null;
+      account_status?: string;
+    };
+  };
+}
+
+export interface Department {
+  department_id: number;
+  department_code: string;
+  department_name: string;
 }
 
 export interface ApiRecord {
@@ -94,25 +110,25 @@ export interface ApiCollection {
 }
 
 export const authApi = {
-  login: (email: string, password: string) =>
-    apiPost<AuthResponse>('/auth/login/', { email, password }),
+  login: (registrationNo: string, password: string) =>
+    apiPost<AuthResponse>('/auth/login', { registration_no: registrationNo, password }),
   register: (data: {
-    name: string;
+    registration_no: string;
     first_name: string;
-    second_name: string;
+    last_name: string;
     email: string;
     password: string;
-    department: string;
-  }) => apiPost<AuthResponse>('/auth/register/', data),
-  me: () => apiGet<KuiUser>('/auth/me/'),
-  approvedDepartments: () => apiGet<Array<{ id: number | string; name: string }>>('/auth/departments/'),
-  requestPasswordReset: (email: string) => apiPost<void>('/auth/password/reset/', { email }),
-  verifyEmail: (token: string) =>
-    apiPost<void>('/auth/email/verify/', { token }),
-  resendEmailVerification: (email: string) =>
-    apiPost<void>('/auth/email/verify/resend/', { email }),
-  confirmPasswordReset: (token: string, password: string) =>
-    apiPost<void>('/auth/password/reset/confirm/', { token, password }),
+    password_confirmation: string;
+    department_id: number;
+  }) => apiPost<AuthResponse>('/auth/register', data),
+  me: () => apiGet<{ data: { user: Record<string, unknown> } }>('/users/profile'),
+  logout: () => apiPost<void>('/auth/logout'),
+  departments: async () => (await apiGet<{ data: Department[] }>('/departments')).data,
+  requestPasswordReset: (email: string) => apiPost<void>('/auth/forgot-password', { email }),
+  verifyEmail: (token: string) => apiPost<void>('/auth/verify-email', { token }),
+  resendEmailVerification: (email: string) => apiPost<void>('/auth/resend-verification', { email }),
+  confirmPasswordReset: (token: string, password: string, passwordConfirmation: string) =>
+    apiPost<void>('/auth/reset-password', { token, password, password_confirmation: passwordConfirmation }),
 };
 
 export const collections = {

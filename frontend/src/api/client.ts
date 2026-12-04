@@ -1,57 +1,27 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 const ACCESS_TOKEN_KEY = 'kui_access_token';
-const REFRESH_TOKEN_KEY = 'kui_refresh_token';
 
 export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly errors: Record<string, string[]> = {},
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
-export function saveTokens(access: string, refresh?: string) {
+export function saveTokens(access: string) {
   sessionStorage.setItem(ACCESS_TOKEN_KEY, access);
-  if (refresh) sessionStorage.setItem(REFRESH_TOKEN_KEY, refresh);
 }
 
 export function clearTokens() {
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
-  sessionStorage.removeItem(REFRESH_TOKEN_KEY);
 }
 
 export function hasAccessToken() {
   return Boolean(sessionStorage.getItem(ACCESS_TOKEN_KEY));
-}
-
-let refreshRequest: Promise<string | null> | null = null;
-
-async function refreshAccessToken(): Promise<string | null> {
-  const refresh = sessionStorage.getItem(REFRESH_TOKEN_KEY);
-  if (!refresh) return null;
-
-  if (!refreshRequest) {
-    refreshRequest = fetch(`${API_BASE_URL}/auth/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-    })
-      .then(async (response) => {
-        if (!response.ok) return null;
-        const data = (await response.json()) as { access?: string; refresh?: string };
-        if (!data.access) return null;
-        saveTokens(data.access, data.refresh || refresh);
-        return data.access;
-      })
-      .catch(() => null)
-      .finally(() => {
-        refreshRequest = null;
-      });
-  }
-
-  return refreshRequest;
 }
 
 async function parseResponse<T>(response: Response): Promise<T> {
@@ -62,6 +32,10 @@ async function parseResponse<T>(response: Response): Promise<T> {
     : await response.text();
 
   if (!response.ok) {
+    const validationErrors =
+      typeof body === 'object' && body !== null && 'errors' in body && typeof body.errors === 'object' && body.errors !== null
+        ? Object.fromEntries(Object.entries(body.errors).map(([field, messages]) => [field, Array.isArray(messages) ? messages.map(String) : [String(messages)]]))
+        : {};
     const message =
       typeof body === 'object' && body !== null && 'detail' in body
         ? String(body.detail)
@@ -70,7 +44,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
           : typeof body === 'string' && body
             ? body
             : `Request failed (${response.status})`;
-    throw new ApiError(message, response.status);
+    throw new ApiError(message, response.status, validationErrors);
   }
 
   return body as T;
@@ -79,7 +53,6 @@ async function parseResponse<T>(response: Response): Promise<T> {
 export async function apiRequest<T>(
   path: string,
   init: RequestInit = {},
-  retryAfterRefresh = true,
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (!(init.body instanceof FormData) && init.body !== undefined) {
@@ -95,15 +68,13 @@ export async function apiRequest<T>(
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers,
-      credentials: 'include',
+      credentials: 'omit',
     });
   } catch {
     throw new ApiError('Unable to reach the KUI API. Check your connection and API URL.', 0);
   }
 
-  if (response.status === 401 && retryAfterRefresh && !path.includes('/auth/refresh/')) {
-    const refreshedToken = await refreshAccessToken();
-    if (refreshedToken) return apiRequest<T>(path, init, false);
+  if (response.status === 401) {
     clearTokens();
     window.dispatchEvent(new Event('kui:unauthorized'));
   } else if (response.status === 403) {

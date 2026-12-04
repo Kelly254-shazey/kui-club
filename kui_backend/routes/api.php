@@ -29,6 +29,9 @@ use App\Http\Controllers\Api\V1\Projects\ProjectMediaController;
 use App\Http\Controllers\Api\V1\Rbac\RbacController;
 use App\Http\Controllers\Api\V1\Users\PreferenceController;
 use App\Http\Controllers\Api\V1\Users\ProfileController;
+use App\Http\Controllers\Api\V1\Academic\DepartmentController;
+use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +50,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/login', [LoginController::class, 'store']);
             Route::post('/forgot-password', [ForgotPasswordController::class, 'store']);
             Route::post('/reset-password', [ResetPasswordController::class, 'store']);
+            Route::post('/resend-verification', [ResendVerificationController::class, 'store']);
         });
 
         Route::middleware('auth:sanctum')->group(function () {
@@ -263,4 +267,6 @@ Route::prefix('v1')->group(function () {
         });
     });
 
+    Route::get('/departments', [DepartmentController::class, 'index'])
+        ->name('departments.index');
 });

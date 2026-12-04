@@ -5,19 +5,31 @@ import { authApi, type AuthResponse, type KuiUser } from '../api/endpoints';
 interface AuthContextValue {
   user: KuiUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (data: { name: string; first_name: string; second_name: string; email: string; password: string; department: string }) => Promise<void>;
-  logout: () => void;
+  login: (registrationNo: string, password: string) => Promise<void>;
+  register: (data: { registration_no: string; first_name: string; last_name: string; email: string; password: string; password_confirmation: string; department_id: number }) => Promise<void>;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function applyAuthResponse(response: AuthResponse) {
-  const access = response.access || response.access_token;
-  const refresh = response.refresh || response.refresh_token;
-  if (access) saveTokens(access, refresh);
-  return response.user;
+  const access = response.data?.access_token || response.access || response.access_token;
+  if (access) saveTokens(access);
+  const user = response.data?.user || response.user;
+  if (!user) return undefined;
+  const details = user as {
+    user_id?: number | string;
+    first_name?: string;
+    last_name?: string;
+    display_name?: string | null;
+  } & Partial<KuiUser>;
+  return {
+    id: details.user_id ?? details.id ?? '',
+    name: details.display_name || [details.first_name, details.last_name].filter(Boolean).join(' ') || details.name || details.email,
+    email: details.email,
+    role: details.role || 'Student',
+  } as KuiUser;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -32,7 +44,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      setUser(await authApi.me());
+      const response = await authApi.me();
+      const profile = response.data.user;
+      setUser({
+        id: String(profile.user_id ?? profile.id ?? ''),
+        name: String(profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email || ''),
+        email: String(profile.email || ''),
+        role: (profile.role as KuiUser['role']) || 'Student',
+      });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) clearTokens();
       throw error;
@@ -57,32 +76,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const finishAuthentication = useCallback(async (response: AuthResponse) => {
     const returnedUser = applyAuthResponse(response);
     if (!hasAccessToken()) throw new Error('The API did not return an access token.');
-    setUser(returnedUser || await authApi.me());
+    if (returnedUser) {
+      setUser(returnedUser);
+    } else {
+      const response = await authApi.me();
+      const profile = response.data.user;
+      setUser({
+        id: String(profile.user_id ?? profile.id ?? ''),
+        name: String(profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email || ''),
+        email: String(profile.email || ''),
+        role: (profile.role as KuiUser['role']) || 'Student',
+      });
+    }
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    await finishAuthentication(await authApi.login(email, password));
+  const login = useCallback(async (registrationNo: string, password: string) => {
+    await finishAuthentication(await authApi.login(registrationNo, password));
   }, [finishAuthentication]);
 
   const register = useCallback(async (data: {
-    name: string;
+    registration_no: string;
     first_name: string;
-    second_name: string;
+    last_name: string;
     email: string;
     password: string;
-    department: string;
+    password_confirmation: string;
+    department_id: number;
   }) => {
-    const response = await authApi.register(data);
-    if (response.access || response.access_token) {
-      await finishAuthentication(response);
-      return;
-    }
-    await login(data.email, data.password);
-  }, [finishAuthentication, login]);
+    await authApi.register(data);
+  }, []);
 
-  const logout = useCallback(() => {
-    clearTokens();
-    setUser(null);
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout();
+    } catch {
+      // Local credentials are cleared even if the server cannot revoke the token.
+    } finally {
+      clearTokens();
+      setUser(null);
+    }
   }, []);
 
   const value = useMemo(

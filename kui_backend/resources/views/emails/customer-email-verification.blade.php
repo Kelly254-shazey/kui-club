@@ -18,7 +18,7 @@
                     <tr>
                         <td style="background-color: #1f2937; padding: 25px; text-align: center;">
                             <h1 style="color: #ffffff; margin: 0; font-size: 24px;">
-                                MaeLowo Foods
+                                KUI CLUB
                             </h1>
                         </td>
                     </tr>
@@ -31,7 +31,7 @@
                             </h2>
 
                             <p style="font-size: 15px; line-height: 1.6;">
-                                Thank you for registering with MaeLowo Foods.
+                                
                                 Please verify your email address to activate your account.
                             </p>
 
