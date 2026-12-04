@@ -54,9 +54,9 @@ export default function PublicSite({ page }: { page: PublicPage }) {
         <nav id="public-main-nav" className={menuOpen ? 'public-links open' : 'public-links'} aria-label="Main navigation">
           {publicHeaderLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
           <Link to="/about" onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === 'About' ? 'current' : ''}`}>About</Link>
-          <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => setDark((value) => !value)}>{dark ? 'Light' : 'Dark'}</button>
           <Link className="public-login" to="/login">Log in</Link>
           <Link className="public-join" to="/register">Join the club <ArrowRight size={15} /></Link>
+          <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => setDark((value) => !value)}>{dark ? 'Light' : 'Dark'}</button>
         </nav>
       </header>
 
@@ -77,7 +77,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
             <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
           </Link>
           <nav className="public-footer-links" aria-label="Footer navigation">
-            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)}>{label}</Link>)}
+            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)} aria-current={title === label ? 'page' : undefined}>{label}</Link>)}
           </nav>
           <p>Building an inclusive technology community at Kibabii University.</p>
           <div className="public-socials"><Link to="/contact" aria-label="Contact KUI" data-tooltip="Contact KUI"><Mail size={18} /></Link><Link to="/projects" aria-label="Explore club projects" data-tooltip="Explore club projects"><Code2 size={18} /></Link><Link to="/events" aria-label="Explore club events" data-tooltip="Explore club events"><CalendarDays size={18} /></Link></div>
@@ -247,10 +247,7 @@ function PublicResourceCatalog() {
   return <section className="public-resource-page">
     <div className="public-resource-content">
       <form className="public-resource-search" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(query.trim()); }}>
-        <div className="public-resource-search-field">
-          <label><Search size={16} /><input aria-label="Search resources" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
-          {query && <button className="public-resource-search-clear" type="button" aria-label="Clear resource search" onClick={() => { setQuery(''); setSearch(''); setPage(1); }}><X size={15} /></button>}
-        </div>
+        <label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
         <select aria-label="Filter resources by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
           <option value="all">All categories</option>
           {publicResourceCategories.map((resourceCategory) => <option key={resourceCategory} value={resourceCategory}>{resourceCategory}</option>)}

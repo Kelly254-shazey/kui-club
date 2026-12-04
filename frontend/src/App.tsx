@@ -17,7 +17,7 @@ import {
   type ApiCollection, type ApiRecord, type KuiUser, type UserRole,
 } from './api/endpoints';
 import { useAuth } from './context/AuthContext';
-import { EventsView, ForumsView, GroupsView, ReportsView } from './community/CommunityViews';
+import { EventsView, ForumsView, GroupsView, ReportView } from './community/CommunityViews';
 import { registerClubEvent } from './community/eventStore';
 import { useScrollDirection } from './useScrollDirection';
 
@@ -162,7 +162,7 @@ function Workspace({ user }: { user: KuiUser }) {
             <Route path="membership" element={<MembershipView />} />
             <Route path="notifications" element={<CollectionView page="notifications" query={query} />} />
             <Route path="profile" element={<ProfileView user={user} />} />
-            <Route path="reports" element={<ReportsView user={user} />} />
+            <Route path="reports" element={<ReportView user={user} />} />
             <Route path="admin" element={<AccessGate user={user} roles={['Admin', 'Super Admin']}><AdminView /></AccessGate>} />
             <Route path="settings" element={<SettingsView onTheme={setDark} />} />
             <Route path="*" element={<Navigate to="/app" replace />} />
