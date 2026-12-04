@@ -103,11 +103,11 @@ export default function App() {
 function AuthRoute({ mode }: { mode: 'login' | 'register' | 'verify' | 'reset' }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const routeState = location.state as { from?: { pathname?: unknown }; registerEventId?: unknown } | null;
+  const routeState = location.state as { from?: { pathname?: unknown }; registerEventId?: unknown; passwordResetComplete?: unknown } | null;
   const requestedPath = routeState?.from?.pathname;
   const registerEventId = typeof routeState?.registerEventId === 'string' ? routeState.registerEventId : '';
   const destination = typeof requestedPath === 'string' && /^\/app(?:\/|$)/.test(requestedPath) ? requestedPath : '/app';
-  return <Auth initialMode={mode} pendingEventRegistration={Boolean(registerEventId)} onAuthenticated={() => {
+  return <Auth key={location.pathname} initialMode={mode} initialSuccess={routeState?.passwordResetComplete === true ? 'Password reset complete. Sign in with your new password.' : ''} pendingEventRegistration={Boolean(registerEventId)} onAuthenticated={() => {
     if (registerEventId) {
       registerClubEvent(registerEventId);
       navigate('/events', { replace: true });

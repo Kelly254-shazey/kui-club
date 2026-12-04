@@ -895,3 +895,41 @@ body{background:var(--smoke-page)}
   .event-public-body>p{font-size:12px}
   .event-public-body>div:nth-of-type(2) p{font-size:10px}
 }
+
+@keyframes auth-panel-enter{
+  from{opacity:0;transform:translateY(18px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes auth-visual-enter{
+  from{opacity:0;transform:translateX(-22px)}
+  to{opacity:1;transform:translateX(0)}
+}
+@keyframes auth-ring-drift{
+  from{transform:translate3d(0,0,0) scale(1)}
+  to{transform:translate3d(-18px,-14px,0) scale(1.04)}
+}
+.authvisual{animation:auth-visual-enter .65s cubic-bezier(.2,.7,.25,1) both}
+.authvisual:after{animation:auth-ring-drift 9s ease-in-out infinite alternate}
+.authvisualcontent h1{animation:auth-panel-enter .6s .12s both}
+.authfeatures>div{animation:auth-panel-enter .45s both}
+.authfeatures>div:nth-child(2){animation-delay:.1s}
+.authfeatures>div:nth-child(3){animation-delay:.18s}
+.authform{animation:auth-panel-enter .55s .08s cubic-bezier(.2,.7,.25,1) both}
+.authform> :is(.eyebrow,h2,.authsub,label,.autherror,.authsuccess,.authsubmit,.authswitch,.authback,.authsecurity){
+  animation:auth-panel-enter .35s both;
+}
+.authform> :nth-child(1){animation-delay:.12s}
+.authform> :nth-child(2){animation-delay:.16s}
+.authform> :nth-child(3){animation-delay:.2s}
+.authform> :nth-child(4){animation-delay:.24s}
+.authform> :nth-child(5){animation-delay:.28s}
+.authform input,.authform select{transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
+.authform .btn,.authform .authback,.authform .authswitch button,.authform .authforgot{
+  transition:transform .18s ease,box-shadow .18s ease,color .18s ease,background-color .18s ease;
+}
+.authform .btn:hover:not(:disabled),.authform .authback:hover,.authform .authswitch button:hover,.authform .authforgot:hover{transform:translateY(-2px)}
+.authform .btn:active:not(:disabled){transform:translateY(0) scale(.985)}
+.authform .btn:disabled{cursor:wait}
+@media(prefers-reduced-motion:reduce){
+  .authvisual:after{animation:none}
+}

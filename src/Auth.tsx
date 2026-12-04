@@ -1,22 +1,26 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { ApiError } from './api/client';
 import { authApi } from './api/endpoints';
 import { useAuth } from './context/AuthContext';
 import BrandLogo from './components/BrandLogo';
 
-type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify';
+type AuthMode = 'login' | 'register' | 'forgot' | 'reset' | 'verify' | 'sent';
 
 export default function Auth({
   onAuthenticated,
   initialMode = 'login',
+  initialSuccess = '',
   pendingEventRegistration = false,
 }: {
   onAuthenticated: (name: string) => void;
   initialMode?: AuthMode;
+  initialSuccess?: string;
   pendingEventRegistration?: boolean;
 }) {
   const { login, register } = useAuth();
+  const navigate = useNavigate();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -29,6 +33,7 @@ export default function Auth({
   const [departmentError, setDepartmentError] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState(initialSuccess);
   const [submitting, setSubmitting] = useState(false);
   const [resetToken, setResetToken] = useState('');
 
@@ -55,6 +60,7 @@ export default function Auth({
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError('');
+    setSuccess('');
     const normalizedEmail = email.trim().toLowerCase();
 
     if (mode === 'reset') {
@@ -64,7 +70,10 @@ export default function Auth({
       setSubmitting(true);
       try {
         await authApi.confirmPasswordReset(resetToken, password);
-        setError('Password reset successful. You can now sign in.');
+        setPassword('');
+        setConfirm('');
+        setResetToken('');
+        navigate('/login', { replace: true, state: { passwordResetComplete: true } });
       } catch (caught) {
         setError(caught instanceof ApiError ? caught.message : 'Unable to reset this password.');
       } finally {
@@ -76,7 +85,7 @@ export default function Auth({
       setSubmitting(true);
       try {
         await authApi.verifyEmail(resetToken);
-        setError('Your university email has been verified. You can now sign in.');
+        setSuccess('Your university email has been verified. You can now sign in.');
       } catch (caught) {
         setError(caught instanceof ApiError ? caught.message : 'Unable to verify this email link.');
       } finally {
@@ -122,7 +131,8 @@ export default function Auth({
       } else {
         if (mode === 'forgot') {
           await authApi.requestPasswordReset(normalizedEmail);
-          setError('If the address is registered, password reset instructions have been sent.');
+          setSuccess('If the address is registered, password reset instructions have been sent to your university email. Open the link in that email to choose a new password.');
+          setMode('sent');
         }
       }
     } catch (caught) {
@@ -151,11 +161,11 @@ export default function Auth({
       <div className="authformwrap">
         <form className="authform" onSubmit={submit}>
           <div className="eyebrow">STUDENT COMMUNITY PORTAL</div>
-          <h2>{mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your KUI account' : mode === 'forgot' ? 'Recover access' : mode === 'reset' ? 'Choose a new password' : 'Verify your email'}</h2>
+          <h2>{mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your KUI account' : mode === 'forgot' ? 'Recover access' : mode === 'reset' ? 'Choose a new password' : mode === 'verify' ? 'Verify your email' : 'Check your university email'}</h2>
           <p className="authsub">
             {pendingEventRegistration && (mode === 'login' || mode === 'register')
               ? mode === 'register' ? 'Create your account first. You will be registered for this event after sign-up.' : 'Sign in or create an account to finish registering for this event.'
-              : mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : 'Confirm the verification link from your university email.'}
+              : mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : mode === 'verify' ? 'Confirm the verification link from your university email.' : 'Check your inbox and follow the password reset link. You can then choose a new password.'}
           </p>
           {mode === 'register' && (
             <>
@@ -175,43 +185,51 @@ export default function Auth({
           {mode === 'login' && (
             <label>Display name (optional)<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label>
           )}
-          {(mode !== 'reset') && <label>University email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@students.kibu.ac.ke" autoComplete="email" /></label>}
-          {mode !== 'forgot' && mode !== 'verify' && (
+          {(mode !== 'reset' && mode !== 'sent') && <label>University email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@students.kibu.ac.ke" autoComplete="email" required /></label>}
+          {mode !== 'forgot' && mode !== 'verify' && mode !== 'sent' && (
             <>
-              <label>Password
+              <label>{mode === 'reset' ? 'New password' : 'Password'}
                 <div className="passwordinput">
-                  <input type={show ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+                  <input type={show ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' || mode === 'reset' ? 8 : undefined} required={mode === 'reset'} />
                   <button type="button" onClick={() => setShow((current) => !current)} aria-label="Toggle password visibility">{show ? <EyeOff size={17} /> : <Eye size={17} />}</button>
                 </div>
               </label>
               {(mode === 'register' || mode === 'reset') && (
                 <label>Confirm password
                   <div className="passwordinput">
-                    <input type={show ? 'text' : 'password'} value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" />
+                    <input type={show ? 'text' : 'password'} value={confirm} onChange={(event) => setConfirm(event.target.value)} autoComplete="new-password" minLength={8} required />
                   </div>
                 </label>
               )}
             </>
           )}
-          {error && <div className={error.includes('sent') ? 'authsuccess' : 'autherror'}>{error}</div>}
-          {mode === 'login' && <button className="authforgot" type="button" onClick={() => { setMode('forgot'); setError(''); }}>Forgot password?</button>}
-          <button className="btn primary authsubmit" type="submit" disabled={submitting}>
-            {submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset instructions' : mode === 'reset' ? 'Reset password' : 'Verify email'} <ArrowRight size={16} />
-          </button>
-          <div className="authswitch">
-            {mode === 'login' ? 'New to KUI?' : 'Already have an account?'}
-            <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
-              {mode === 'login' ? 'Create account' : 'Sign in'}
+          {error && <div className="autherror" role="alert">{error}</div>}
+          {success && <div className="authsuccess auth-flow-message" role="status">{success}</div>}
+          {mode === 'login' && <button className="authforgot" type="button" onClick={() => { setMode('forgot'); setError(''); setSuccess(''); }}>Forgot password?</button>}
+          {mode !== 'sent' && (
+            <button className="btn primary authsubmit" type="submit" disabled={submitting}>
+              {submitting ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'register' ? 'Create account' : mode === 'forgot' ? 'Send reset instructions' : mode === 'reset' ? 'Reset password' : 'Verify email'} <ArrowRight size={16} />
             </button>
-          </div>
-          {mode === 'forgot' && <button className="authback" type="button" onClick={() => setMode('login')}>Back to sign in</button>}
+          )}
+          {mode !== 'sent' && (
+            <div className="authswitch">
+              {mode === 'login' || mode === 'forgot' ? 'New to KUI?' : 'Already have an account?'}
+              <button type="button" onClick={() => { setMode(mode === 'login' || mode === 'forgot' ? 'register' : 'login'); setError(''); setSuccess(''); }}>
+                {mode === 'login' || mode === 'forgot' ? 'Create account' : 'Sign in'}
+              </button>
+            </div>
+          )}
+          {mode === 'sent' && <button className="authback" type="button" onClick={() => { setMode('forgot'); setSuccess(''); }}>Use another email or resend instructions</button>}
+          {mode === 'forgot' && <button className="authback" type="button" onClick={() => { setMode('login'); setError(''); setSuccess(''); }}>Back to sign in</button>}
           {mode === 'verify' && <button className="authback" type="button" disabled={submitting} onClick={async () => {
             const normalizedEmail = email.trim().toLowerCase();
             if (!normalizedEmail) return setError('Enter your university email to resend verification.');
+            setError('');
+            setSuccess('');
             setSubmitting(true);
             try {
               await authApi.resendEmailVerification(normalizedEmail);
-              setError('If the address is registered, a new verification link has been sent.');
+              setSuccess('If the address is registered, a new verification link has been sent.');
             } catch (caught) {
               setError(caught instanceof ApiError ? caught.message : 'Unable to resend verification.');
             } finally {

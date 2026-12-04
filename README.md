@@ -23,7 +23,7 @@ In development, configure the backend to allow the Vite origin via CORS. Request
 
 All API paths are centralized in `src/api/endpoints.ts`; the fetch/JWT implementation is in `src/api/client.ts`. Expected API operations are:
 
-- `POST /auth/login/`, `POST /auth/register/`, `POST /auth/refresh/`, `GET /auth/me/`, `GET /auth/departments/`, `POST /auth/password/reset/`
+- `POST /auth/login/`, `POST /auth/register/`, `POST /auth/refresh/`, `GET /auth/me/`, `GET /auth/departments/`, `POST /auth/password/reset/`, `POST /auth/password/reset/confirm/`
 - `GET /resources/?search=…&page=…` (public catalog; only published/approved content should be returned to guests), `POST /resources/` or `POST /resources/upload/`, `GET /resources/:id/download/` (returns an API-authorized `download_url`), `POST /resources/:id/report/`
 - `GET|POST /projects/`, `PATCH /projects/:id/`, `POST /projects/:id/rate/`, `GET|POST /projects/:id/comments/`
 - `GET|POST /ideas/`, `POST /ideas/:id/collaborate/`, `GET /ideas/:id/collaboration-requests/`, `POST /ideas/:id/collaboration-requests/:requestId/decision/`
@@ -37,6 +37,8 @@ All API paths are centralized in `src/api/endpoints.ts`; the fetch/JWT implement
 - `POST /contact/`
 
 Authentication supports `{access, refresh, user}` (also `access_token` / `refresh_token`). Paginated list endpoints may return either an array or `{results, count, next}`. If the existing backend uses different paths, field names, or response wrappers, adjust the frontend adapter to match its published API contract; no backend routes or data models are added here.
+
+Password reset is confirmed through a single-use token sent to the user's university email. Configure the reset email link to open `/reset-password?token=…`; the user chooses and confirms a new password there, and the frontend submits `{token, password}` to `/auth/password/reset/confirm/`. The request page only confirms that instructions were sent and never resets an account from an email address alone.
 
 ### Domain A resource and project flow
 
