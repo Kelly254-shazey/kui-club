@@ -91,7 +91,7 @@ function SearchAndPagination({
   count?: number;
 }) {
   return <div className="domain-list-controls">
-    <label className="domain-search"><Search size={16} /><input value={value} onChange={(event) => onSearch(event.target.value)} placeholder="Search published content…" /></label>
+    <div className="domain-search"><Search size={16} /><input aria-label="Search published content" value={value} onChange={(event) => onSearch(event.target.value)} placeholder="Search published content…" />{value && <button type="button" aria-label="Clear search" onClick={() => onSearch('')}><X size={14} /></button>}</div>
     <span className="domain-result-count">{count === undefined ? 'Search results' : `${count} results`}</span>
     <div className="domain-pagination">
       <button className="workspace-secondary-button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}><ChevronLeft size={14} />Previous</button>
@@ -365,7 +365,7 @@ export function ProjectShowcaseView({ query, user }: { query: string; user: KuiU
       {screenshot && <p className="domain-selected-file"><FileText size={15} />{screenshot.name} · {fileSize(screenshot.size)}</p>}
       <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button">Publish project</button></div>
     </form>}
-    <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects, technologies or owners…" /></label><span className="domain-result-count">{filteredProjects.length} projects</span></div>
+    <div className="domain-list-controls"><div className="domain-search"><Search size={16} /><input aria-label="Search projects" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects, technologies or owners…" />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}</div><span className="domain-result-count">{filteredProjects.length} projects</span></div>
     {!filteredProjects.length && <div className="workspace-empty"><Code2 size={24} /><h3>No projects found</h3><p>Try another search or publish a project.</p></div>}
     <div className="workspace-card-grid">{filteredProjects.map((project) => <ProjectCard key={project.id} project={project} user={user} onRate={(value) => rate(project.id, value)} onEdit={(data) => updateProject(project.id, data)} onError={setError} onNotice={setNotice} />)}</div>
   </section>;
@@ -556,7 +556,7 @@ export function ProjectIdeasView({ query, user }: { query: string; user: KuiUser
       </div>
       <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button">Share idea</button></div>
     </form>}
-    <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ideas, problems or skills…" /></label><span className="domain-result-count">{filteredIdeas.length} ideas</span></div>
+    <div className="domain-list-controls"><div className="domain-search"><Search size={16} /><input aria-label="Search project ideas" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ideas, problems or skills…" />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}</div><span className="domain-result-count">{filteredIdeas.length} ideas</span></div>
     {!filteredIdeas.length && <div className="workspace-empty"><Lightbulb size={24} /><h3>{search.trim() || query.trim() ? 'No project ideas found' : 'No project ideas yet'}</h3><p>Share an idea or try another search.</p></div>}
     <div className="workspace-card-grid">{filteredIdeas.map((idea) => <IdeaCard key={idea.id} idea={idea} user={user} onRequest={request} onDecision={decide} onError={setError} />)}</div>
   </section>;

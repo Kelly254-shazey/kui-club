@@ -247,7 +247,10 @@ function PublicResourceCatalog() {
   return <section className="public-resource-page">
     <div className="public-resource-content">
       <form className="public-resource-search" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(query.trim()); }}>
-        <label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
+        <div className="public-resource-search-field">
+          <label><Search size={16} /><input aria-label="Search resources" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
+          {query && <button className="public-resource-search-clear" type="button" aria-label="Clear resource search" onClick={() => { setQuery(''); setSearch(''); setPage(1); }}><X size={15} /></button>}
+        </div>
         <select aria-label="Filter resources by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
           <option value="all">All categories</option>
           {publicResourceCategories.map((resourceCategory) => <option key={resourceCategory} value={resourceCategory}>{resourceCategory}</option>)}

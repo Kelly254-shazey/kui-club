@@ -159,6 +159,7 @@ export default function Auth({
         <div className="authvisualfoot">Computing & Informatics Club · KUI</div>
       </section>
       <div className="authformwrap">
+        <div className="authmobilebrand"><BrandLogo className="auth-brand-logo" /><span><b>KUI</b><small>INFORMATICS CLUB</small></span></div>
         <form className="authform" onSubmit={submit}>
           <div className="eyebrow">STUDENT COMMUNITY PORTAL</div>
           <h2>{mode === 'login' ? 'Welcome back' : mode === 'register' ? 'Create your KUI account' : mode === 'forgot' ? 'Recover access' : mode === 'reset' ? 'Choose a new password' : mode === 'verify' ? 'Verify your email' : 'Check your university email'}</h2>

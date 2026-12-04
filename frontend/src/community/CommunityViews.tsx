@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarDays, MessagesSquare, Plus, Search, Users } from 'lucide-react';
+import { CalendarDays, MessagesSquare, Plus, Search, Users, X } from 'lucide-react';
 import { ApiError } from '../api/client';
 import { communityApi, type ApiRecord, type CollectionResponse, type KuiUser } from '../api/endpoints';
 import { cancelClubEvent, createClubEvent, eventCategories, eventFormats, toggleClubEventRegistration, updateClubEvent, useClubEvents } from './eventStore';
@@ -28,7 +28,7 @@ function CommunityShell({
       <div><span className="workspace-eyebrow">{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>
       {user && <span className="record-state">Signed in as {user.name}</span>}
     </div>
-    {setSearch && <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search || ''} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}…`} /></label></div>}
+    {setSearch && <div className="domain-list-controls"><div className="domain-search"><Search size={16} /><input aria-label={`Search ${title.toLowerCase()}`} value={search || ''} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}…`} />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}</div></div>}
     {children}
   </section>;
 }
