@@ -39,7 +39,7 @@ class RegisterController extends Controller
                 $emailTokenHash,
             ]
         );
-
+           
         $registration = $result[0] ?? null;
 
         if (
@@ -55,14 +55,17 @@ class RegisterController extends Controller
             return response()->json(['message' => 'Registration failed. Please try again.'], 500);
         }
 
+        $verificationUrl = rtrim(config('app.frontend_url'), '/') . '/verify-email?token=' . urlencode($emailVerificationToken);
         // Send the original token to the student's email
         try {
-            Mail::raw(
-                "Please verify your email using the following token: .$emailVerificationToken . 
-                This token will expire in 24 hours.",
+            Mail::send(
+                'emails.customer-email-verification',
+                [
+                    'verificationUrl' => $verificationUrl,
+                ],
                 function ($message) use ($validated) {
                     $message->to($validated['email'])
-                        ->subject('Email Verification');
+                        ->subject('Verify Your KUI Club Email');
                 }
             );
         } catch (Throwable $e) {
