@@ -6,9 +6,8 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from './components/BrandLogo';
-import { domainAApi, type ApiRecord, type KuiUser, type ResourceRecord } from './api/endpoints';
-import { ApiError, apiPost } from './api/client';
-import { toggleClubEventRegistration, useClubEvents } from './community/eventStore';
+import { collectionItems, communityApi, domainAApi, type KuiUser, type ResourceRecord } from './api/endpoints';
+import { ApiError } from './api/client';
 import { useAuth } from './context/AuthContext';
 import { useProjectIdeas } from './domainA/projectIdeasStore';
 import { addShowcaseComment, rateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './domainA/projectShowcaseStore';
@@ -54,16 +53,16 @@ export default function PublicSite({ page }: { page: PublicPage }) {
         <nav id="public-main-nav" className={menuOpen ? 'public-links open' : 'public-links'} aria-label="Main navigation">
           {publicHeaderLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
           <Link to="/about" onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === 'About' ? 'current' : ''}`}>About</Link>
-          <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => setDark((value) => !value)}>{dark ? 'Light' : 'Dark'}</button>
           <Link className="public-login" to="/login">Log in</Link>
           <Link className="public-join" to="/register">Join the club <ArrowRight size={15} /></Link>
+          <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => setDark((value) => !value)}>{dark ? 'Light' : 'Dark'}</button>
         </nav>
       </header>
 
       <main>
         {page === 'home' && <HomePage />}
         {page === 'about' && <AboutPage />}
-        {page === 'resources' && <PublicResourceCatalog />}
+        {page === 'resources' && <PublicResourceCatalog user={user} />}
         {page === 'membership' && <MembershipPage />}
         {page === 'contact' && <ContactPage />}
         {(page === 'events' || page === 'projects') && (
@@ -77,7 +76,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
             <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
           </Link>
           <nav className="public-footer-links" aria-label="Footer navigation">
-            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)}>{label}</Link>)}
+            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)} aria-current={title === label ? 'page' : undefined}>{label}</Link>)}
           </nav>
           <p>Building an inclusive technology community at Kibabii University.</p>
           <div className="public-socials"><Link to="/contact" aria-label="Contact KUI" data-tooltip="Contact KUI"><Mail size={18} /></Link><Link to="/projects" aria-label="Explore club projects" data-tooltip="Explore club projects"><Code2 size={18} /></Link><Link to="/events" aria-label="Explore club events" data-tooltip="Explore club events"><CalendarDays size={18} /></Link></div>
@@ -187,7 +186,8 @@ function HomePage() {
   );
 }
 
-function PublicResourceCatalog() {
+function PublicResourceCatalog({ user }: { user: KuiUser | null }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
@@ -216,12 +216,15 @@ function PublicResourceCatalog() {
     domainAApi.resources.list(search, page)
       .then((response) => {
         if (!active) return;
-        const nextItems = Array.isArray(response) ? response : response.results;
+        const nextItems = collectionItems(response).map((item) => ({
+          ...item,
+          id: String(item.content_id ?? item.id ?? ''),
+        }));
         setItems(nextItems.filter((item) => {
           const status = String(item.status || '').toLowerCase();
           return !status || ['published', 'approved', 'public', 'active'].includes(status);
         }));
-        setHasNext(!Array.isArray(response) && Boolean(response.next));
+        setHasNext(false);
       })
       .catch((caught: unknown) => {
         if (active) setError(caught instanceof ApiError ? caught.message : 'Unable to load public resources.');
@@ -233,12 +236,20 @@ function PublicResourceCatalog() {
   }, [page, search]);
 
   const download = async (item: ResourceRecord) => {
+    if (!user) {
+      navigate('/login', { state: { from: { pathname: '/resources' } } });
+      return;
+    }
     setActionError('');
     try {
-      const { download_url } = await domainAApi.resources.download(item.id);
-      const url = new URL(download_url);
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('The API returned an invalid download link.');
-      window.location.assign(url.toString());
+      const downloadUrl = await domainAApi.resources.download(item.content_id as number | string || item.id);
+      if (!downloadUrl.startsWith('blob:')) {
+        const url = new URL(downloadUrl);
+        if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('The API returned an invalid download link.');
+        window.location.assign(url.toString());
+      } else {
+        window.location.assign(downloadUrl);
+      }
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : 'Unable to download this resource.');
     }
@@ -247,10 +258,7 @@ function PublicResourceCatalog() {
   return <section className="public-resource-page">
     <div className="public-resource-content">
       <form className="public-resource-search" onSubmit={(event) => { event.preventDefault(); setPage(1); setSearch(query.trim()); }}>
-        <div className="public-resource-search-field">
-          <label><Search size={16} /><input aria-label="Search resources" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
-          {query && <button className="public-resource-search-clear" type="button" aria-label="Clear resource search" onClick={() => { setQuery(''); setSearch(''); setPage(1); }}><X size={15} /></button>}
-        </div>
+        <label><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes, subjects, tutorials…" /></label>
         <select aria-label="Filter resources by category" value={category} onChange={(event) => { setCategory(event.target.value); setPage(1); }}>
           <option value="all">All categories</option>
           {publicResourceCategories.map((resourceCategory) => <option key={resourceCategory} value={resourceCategory}>{resourceCategory}</option>)}
@@ -291,7 +299,7 @@ function PublicResourceCatalog() {
             {addedDate && <span><b>Added</b>{addedDate}</span>}
           </div>
           <div className="public-resource-actions">
-            {item.file_name && <button className="public-resource-download" onClick={() => void download(item)}><Download size={14} />Secure download</button>}
+            {user ? <button className="public-resource-download" onClick={() => void download(item)}><Download size={14} />Secure download</button> : <Link className="public-resource-download" to="/login">Sign in to download</Link>}
             {link && <a href={link} target="_blank" rel="noreferrer">Open learning link <ArrowUpRight size={13} /></a>}
           </div>
         </article>;
@@ -367,7 +375,15 @@ function CollectionPage({ page, user }: { page: 'events' | 'projects'; user: Kui
   const [filter, setFilter] = useState(page === 'events' ? 'All events' : 'All projects');
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
-  const events = useClubEvents();
+  const [events, setEvents] = useState<Array<{ id: string; title: string; description: string; category: string; format: string; location: string; status: string; date: string; time: string; registrations: number; registered: boolean }>>([]);
+  const [eventError, setEventError] = useState('');
+  useEffect(() => {
+    if (page !== 'events') return;
+    void communityApi.events.list('', 1).then((response) => setEvents(collectionItems(response).map((item) => {
+      const startsAt = new Date(String(item.starts_at || ''));
+      return { id: String(item.event_id || item.id), title: String(item.title || ''), description: String(item.description || ''), category: String(item.event_type || ''), format: String(item.venue || 'Venue TBA'), location: String(item.venue || 'Venue TBA'), status: String(item.status || ''), date: Number.isNaN(startsAt.getTime()) ? '' : startsAt.toISOString().slice(0, 10), time: Number.isNaN(startsAt.getTime()) ? '' : startsAt.toLocaleTimeString(), registrations: Number(item.registration_count || 0), registered: false };
+    }))).catch((caught) => setEventError(caught instanceof Error ? caught.message : 'Unable to load events.'));
+  }, [page]);
   const projectIdeas = useProjectIdeas();
   const showcaseProjects = useShowcaseProjects();
   const searchTerms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -384,7 +400,7 @@ function CollectionPage({ page, user }: { page: 'events' | 'projects'; user: Kui
       navigate('/register', { state: { registerEventId: eventId } });
       return;
     }
-    toggleClubEventRegistration(eventId);
+    void communityApi.events.register(eventId).catch((caught) => setEventError(caught instanceof Error ? caught.message : 'Unable to register for this event.'));
   };
 
   if (page === 'projects') {
@@ -432,6 +448,7 @@ function CollectionPage({ page, user }: { page: 'events' | 'projects'; user: Kui
           <div className="event-search-control"><Search size={14} /><input aria-label="Search events" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search events, topics, places…" />{query && <button className="event-search-clear" type="button" aria-label="Clear event search" onClick={() => setQuery('')}><X size={14} /></button>}</div>
         </div>
         <div className="event-filter-row"><span>Showing {filteredEvents.length} events</span><div>{eventChips.map((chip) => <button key={chip} type="button" className={filter === chip ? 'active' : ''} aria-pressed={filter === chip} onClick={() => setFilter(chip)}>{chip}</button>)}</div></div>
+        {eventError && <p className="workspace-api-error" role="alert">{eventError}</p>}
         {filteredEvents.length ? <div className="event-card-grid">{filteredEvents.map((event) => {
           const date = new Date(`${event.date}T00:00:00`);
           const dateParts = [new Intl.DateTimeFormat('en', { day: '2-digit' }).format(date), new Intl.DateTimeFormat('en', { month: 'short' }).format(date).toUpperCase()];
@@ -484,19 +501,5 @@ function ContactPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
-  const [status, setStatus] = useState('');
-  const [sending, setSending] = useState(false);
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSending(true);
-    setStatus('');
-    try {
-      await apiPost('/contact/', { name, email, message });
-      setStatus('Thanks — your message has been sent to the club.');
-      setName(''); setEmail(''); setMessage('');
-    } catch (error) {
-      setStatus(error instanceof ApiError ? error.message : 'Unable to send your message. Please try again.');
-    } finally { setSending(false); }
-  };
-  return <section className="public-inner-page contact-page">  <div><span className="public-eyebrow">SAY HELLO</span><h1>Let’s start a <span>conversation.</span></h1><p className="public-lead">Have a question, a project idea or want to work with the club? We’d love to hear from you.</p><div className="contact-mail"><Mail /> Kibabii University Informatics Club</div></div><form className="public-contact-form" onSubmit={submit}><label>Your name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>How can we help?<textarea rows={5} value={message} onChange={(event) => setMessage(event.target.value)} required /></label><button className="public-join public-join-large" disabled={sending}>{sending ? 'Sending…' : 'Send message'} <ArrowRight size={17} /></button>{status && <p className="contact-status" role="status">{status}</p>}</form></section>;
+  return <section className="public-inner-page contact-page">  <div><span className="public-eyebrow">SAY HELLO</span><h1>Let’s start a <span>conversation.</span></h1><p className="public-lead">Have a question, a project idea or want to work with the club? We’d love to hear from you.</p><div className="contact-mail"><Mail /> Kibabii University Informatics Club</div></div><form className="public-contact-form" onSubmit={(event) => event.preventDefault()}><label>Your name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>How can we help?<textarea rows={5} value={message} onChange={(event) => setMessage(event.target.value)} required /></label><p role="status">Contact submission is unavailable because the current API has no contact endpoint.</p><button className="public-join public-join-large" disabled>Contact form unavailable</button></form></section>;
 }

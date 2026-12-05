@@ -28,6 +28,7 @@ class ResetPasswordController extends Controller
             Log::error('Password reset procedure returned no result.');
 
             return response()->json([
+                'success' => false,
                 'message' => 'Unable to reset your password.',
             ], 500);
         }

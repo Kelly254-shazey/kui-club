@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ApiRecord, CollectionResponse } from '../api/endpoints';
+import { collectionItems, type ApiRecord, type CollectionResponse } from '../api/endpoints';
 
 type Loader<T> = (search: string, page: number) => Promise<CollectionResponse<T>>;
 
@@ -18,14 +18,23 @@ export function useDomainPage<T extends ApiRecord>(loader: Loader<T>, search: st
     loader(search, page)
       .then((response) => {
         if (!active) return;
+        const items = collectionItems(response).map((item) => ({
+          ...item,
+          id: String(item.content_id ?? item.id ?? ''),
+        }));
+        setItems(items);
         if (Array.isArray(response)) {
-          setItems(response);
-          setCount(response.length);
+          setCount(items.length);
           setHasNext(false);
-        } else {
-          setItems(response.results);
+        } else if ('results' in response) {
           setCount(response.count);
           setHasNext(Boolean(response.next));
+        } else if (Array.isArray(response.data)) {
+          setCount(response.data.length);
+          setHasNext(false);
+        } else {
+          setCount(response.data.total);
+          setHasNext(Boolean(response.data.next_page_url));
         }
       })
       .catch((caught: unknown) => {

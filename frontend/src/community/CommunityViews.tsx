@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CalendarDays, MessagesSquare, Plus, Search, Users, X } from 'lucide-react';
+import { CalendarDays, MessagesSquare, Plus, Search, Users } from 'lucide-react';
 import { ApiError } from '../api/client';
-import { communityApi, type ApiRecord, type CollectionResponse, type KuiUser } from '../api/endpoints';
-import { cancelClubEvent, createClubEvent, eventCategories, eventFormats, toggleClubEventRegistration, updateClubEvent, useClubEvents } from './eventStore';
+import { collectionItems, communityApi, moderationApi, type ApiRecord, type CollectionResponse, type KuiUser } from '../api/endpoints';
+import { apiGet } from '../api/client';
 
 function itemsFrom<T>(response: CollectionResponse<T>): T[] {
-  return Array.isArray(response) ? response : response.results;
+  return collectionItems(response);
 }
 
 function errorText(error: unknown, fallback: string) {
@@ -28,7 +28,7 @@ function CommunityShell({
       <div><span className="workspace-eyebrow">{eyebrow}</span><h2>{title}</h2><p>{description}</p></div>
       {user && <span className="record-state">Signed in as {user.name}</span>}
     </div>
-    {setSearch && <div className="domain-list-controls"><div className="domain-search"><Search size={16} /><input aria-label={`Search ${title.toLowerCase()}`} value={search || ''} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}…`} />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}</div></div>}
+    {setSearch && <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search || ''} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${title.toLowerCase()}…`} /></label></div>}
     {children}
   </section>;
 }
@@ -85,67 +85,65 @@ export function GroupsView({ user }: { user: KuiUser }) {
 }
 
 export function EventsView({ user }: { user: KuiUser }) {
-  const items = useClubEvents();
+  const [items, setItems] = useState<ApiRecord[]>([]);
   const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState({ title: '', description: '', category: 'Workshop' as typeof eventCategories[number], format: 'Indoor' as typeof eventFormats[number], date: '', time: '', location: '' });
-  const canManage = ['Admin', 'Super Admin', 'Leader'].includes(user.role);
-  const filtered = items.filter((event) => `${event.title} ${event.description} ${event.category} ${event.format} ${event.location}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const clearForm = () => {
-    setForm({ title: '', description: '', category: 'Workshop', format: 'Indoor', date: '', time: '', location: '' });
-    setEditingId(null);
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (editingId) {
-      updateClubEvent(editingId, form);
-      setNotice('Event updated in this frontend preview.');
-    } else {
-      createClubEvent(form);
-      setNotice('Event published in this frontend preview.');
-    }
-    clearForm();
-    setShowForm(false);
+  const [form, setForm] = useState({ title: '', description: '', event_type: 'workshop', starts_at: '', ends_at: '', venue: '', visibility: 'public', registration_enabled: true, capacity: '' });
+  const canManage = user.permissions?.includes('events.manage') === true;
+  const reload = () => communityApi.events.list(search, 1).then((response) => setItems(itemsFrom(response))).catch((caught) => setError(errorText(caught, 'Unable to load events.')));
+  useEffect(() => { void reload(); }, [search]);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault(); setError('');
+    try {
+      const created = await communityApi.events.create({ ...form, capacity: form.capacity ? Number(form.capacity) : undefined });
+      const eventRecord = created as ApiRecord & { data?: { event_id?: number | string }; event_id?: number | string };
+      const eventId = eventRecord.data?.event_id || eventRecord.event_id || eventRecord.id;
+      if (eventId) {
+        await communityApi.events.publish(String(eventId));
+        setNotice('Event published.');
+      } else {
+        setNotice('Event was created, but the API did not return an event ID for publishing.');
+      }
+      setShowForm(false); await reload();
+    } catch (caught) { setError(errorText(caught, 'Unable to create event.')); }
   };
   return <CommunityShell title="Events & announcements" eyebrow="C · CLUB OPERATIONS" description="Discover, publish and register for club activities." user={user} search={search} setSearch={setSearch}>
-    {canManage && <button className="workspace-primary-button" onClick={() => { const opening = !showForm; setShowForm(opening); clearForm(); setNotice(''); }}><Plus size={15} />Create event</button>}
-    {showForm && <form className="workspace-create-form" onSubmit={submit}><label>Event title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label><label>Description<textarea rows={3} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label><div className="domain-form-grid"><label>Category<select value={form.category} onChange={(event) => setForm((value) => ({ ...value, category: event.target.value as typeof eventCategories[number] }))}>{eventCategories.map((category) => <option key={category}>{category}</option>)}</select></label><label>Activity setting<select value={form.format} onChange={(event) => setForm((value) => ({ ...value, format: event.target.value as typeof eventFormats[number] }))}>{eventFormats.map((format) => <option key={format}>{format}</option>)}</select></label><label>Date<input type="date" value={form.date} onChange={(event) => setForm((value) => ({ ...value, date: event.target.value }))} required /></label><label>Time<input type="time" value={form.time} onChange={(event) => setForm((value) => ({ ...value, time: event.target.value }))} required /></label><label>Location<input value={form.location} onChange={(event) => setForm((value) => ({ ...value, location: event.target.value }))} required /></label></div><p className="workspace-form-hint">Changes are kept in this frontend preview session.</p><div><button className="workspace-secondary-button" type="button" onClick={() => { setShowForm(false); clearForm(); }}>Cancel</button><button className="workspace-primary-button">{editingId ? 'Save changes' : 'Publish event'}</button></div></form>}
-    {notice && <p className="workspace-notice" role="status">{notice}</p>}
-    {!filtered.length && <div className="workspace-empty"><CalendarDays size={24} /><h3>{search.trim() ? 'No matching events' : 'No events available'}</h3><p>{search.trim() ? 'Try another search.' : 'Create an event to add it to the preview.'}</p></div>}
-    <div className="workspace-card-grid">{filtered.map((event) => <article className="workspace-record-card" key={event.id}><div className="record-topline"><span className="record-type">{event.category} · {event.format}</span><span className="record-state">{event.status}</span></div><h3>{event.title}</h3><p>{event.description}</p><p>{event.date} · {event.time} · {event.location}</p><p>{event.registrations} registered</p><div className="record-actions"><button className={`event-registration-action${event.registered ? ' is-registered' : ''}`} disabled={event.status === 'Cancelled' && !event.registered} onClick={() => { toggleClubEventRegistration(event.id); setNotice(event.registered ? 'Registration cancelled in this preview.' : 'Registration saved in this preview.'); }}><CalendarDays size={14} />{event.status === 'Cancelled' && !event.registered ? 'Event cancelled' : event.registered ? 'Cancel registration' : 'Register'}</button>{canManage && <><button onClick={() => { setForm({ title: event.title, description: event.description, category: event.category, format: event.format, date: event.date, time: event.time, location: event.location }); setEditingId(event.id); setShowForm(true); setNotice(''); }}>Edit</button><button disabled={event.status === 'Cancelled'} onClick={() => { cancelClubEvent(event.id); setNotice('Event cancelled in this preview.'); }}>Cancel event</button></>}</div></article>)}</div>
+    {canManage && <button className="workspace-primary-button" onClick={() => setShowForm((value) => !value)}><Plus size={15} />Create event</button>}
+    {showForm && <form className="workspace-create-form" onSubmit={(event) => void submit(event)}><label>Event title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label><label>Description<textarea value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} /></label><label>Type<select value={form.event_type} onChange={(event) => setForm((value) => ({ ...value, event_type: event.target.value }))}>{['hackathon','coding_night','workshop','seminar','talk','competition','group_discussion','forum','other'].map((type) => <option key={type} value={type}>{type}</option>)}</select></label><div className="domain-form-grid"><label>Starts<input type="datetime-local" value={form.starts_at} onChange={(event) => setForm((value) => ({ ...value, starts_at: event.target.value }))} required /></label><label>Ends<input type="datetime-local" value={form.ends_at} onChange={(event) => setForm((value) => ({ ...value, ends_at: event.target.value }))} required /></label><label>Venue<input value={form.venue} onChange={(event) => setForm((value) => ({ ...value, venue: event.target.value }))} /></label><label>Capacity<input type="number" min="1" value={form.capacity} onChange={(event) => setForm((value) => ({ ...value, capacity: event.target.value }))} /></label></div><button className="workspace-primary-button">Save draft</button></form>}
+    {notice && <p className="workspace-notice" role="status">{notice}</p>}{error && <div className="workspace-api-error">{error}</div>}
+    {!items.length && !error && <div className="workspace-empty"><CalendarDays size={24} /><h3>No published public events</h3></div>}
+    <div className="workspace-card-grid">{items.map((item) => { const eventId = String(item.event_id || item.id || ''); return <article className="workspace-record-card" key={eventId}><span className="record-state">{String(item.status || '')}</span><h3>{String(item.title || '')}</h3><p>{String(item.description || '')}</p><p>{String(item.starts_at || '')} · {String(item.venue || '')}</p><button onClick={() => void communityApi.events.register(eventId).then(() => setNotice('Event registration submitted.')).catch((caught) => setError(errorText(caught, 'Unable to register.')))}>Register</button></article>; })}</div>
   </CommunityShell>;
 }
 
-export function ReportsView({ user }: { user: KuiUser }) {
+export function ReportView({ user }: { user: KuiUser }) {
   const [items, setItems] = useState<ApiRecord[]>([]);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title: '', description: '', target_type: 'resource', target_id: '' });
-  const reload = () => void communityApi.reports.list(search, 1).then((response) => setItems(itemsFrom(response))).catch((caught) => setError(errorText(caught, 'Unable to load reports.')));
-  useEffect(reload, [search]);
+  const [form, setForm] = useState({ description: '', reason_code: 'other', target_id: '' });
+  const canReview = user.permissions?.includes('moderation.review') || ['Admin', 'Super Admin'].includes(user.role);
+  const reload = () => void (canReview ? moderationApi.reports().then((response) => setItems(itemsFrom(response))) : Promise.resolve()).catch((caught) => setError(errorText(caught, 'Unable to load moderation reports.')));
+  useEffect(reload, [search, canReview]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     try {
-      await communityApi.reports.create({ ...form, target_id: form.target_id });
+      await communityApi.reports.create({ content_id: Number(form.target_id), reason_code: form.reason_code, details: form.description });
       setShowForm(false);
-      setForm({ title: '', description: '', target_type: 'resource', target_id: '' });
+      setForm({ description: '', reason_code: 'other', target_id: '' });
       reload();
     } catch (caught) { setError(errorText(caught, 'Unable to submit report.')); }
   };
   return <CommunityShell title="Reports & appeals" eyebrow="C · CLUB OPERATIONS" description="Report harmful content and follow moderation decisions." user={user} search={search} setSearch={setSearch}>
     <button className="workspace-primary-button" onClick={() => setShowForm((value) => !value)}><Plus size={15} />Submit report</button>
-    {showForm && <form className="workspace-create-form" onSubmit={submit}><label>Report title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label><label>Details<textarea rows={4} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label><div className="domain-form-grid"><label>Content type<select value={form.target_type} onChange={(event) => setForm((value) => ({ ...value, target_type: event.target.value }))}><option value="resource">Resource</option><option value="project">Project</option><option value="question">Question</option><option value="forum">Forum thread</option><option value="comment">Comment</option><option value="group">Group</option></select></label><label>Content ID<input value={form.target_id} onChange={(event) => setForm((value) => ({ ...value, target_id: event.target.value }))} required /></label></div><button className="workspace-primary-button">Submit report</button></form>}
+    {showForm && <form className="workspace-create-form" onSubmit={submit}><label>Reason<select value={form.reason_code} onChange={(event) => setForm((value) => ({ ...value, reason_code: event.target.value }))}>{['copyright','spam','misinformation','harassment','personal_data','unsafe_file','incorrect_material','duplicate','other'].map((reason) => <option key={reason}>{reason}</option>)}</select></label><label>Details<textarea rows={4} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label><label>Content ID<input type="number" min="1" value={form.target_id} onChange={(event) => setForm((value) => ({ ...value, target_id: event.target.value }))} required /></label><button className="workspace-primary-button">Submit report</button></form>}
     {error && <div className="workspace-api-error">{error}</div>}
-    <div className="workspace-card-grid">{items.map((report) => <ReportCard key={report.id} report={report} />)}</div>
+    {canReview ? <div className="workspace-card-grid">{items.map((report) => <article className="workspace-record-card" key={String(report.report_id || report.id)}><span className="record-state">{String(report.status || 'Submitted')}</span><h3>{String(report.reason_code || 'Content report')}</h3><p>{String(report.details || '')}</p><div className="record-actions">{(['restrict','remove','restore','reject'] as const).map((action) => <button key={action} onClick={() => void moderationApi.act(Number(report.content_id), Number(report.report_id || report.id), action).then(reload).catch((caught) => setError(errorText(caught, 'Unable to apply moderation action.')))}>{action}</button>)}</div></article>)}</div> : <div className="workspace-empty">Your submitted reports are not listed because the API has no student report history endpoint. You can submit a report above.</div>}
   </CommunityShell>;
 }
 
 function ReportCard({ report }: { report: ApiRecord }) {
-  const [reason, setReason] = useState('');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  return <article className="workspace-record-card"><div className="record-topline"><span className="record-type">REPORT</span><span className="record-state">{String(report.status || 'Under review')}</span></div><h3>{String(report.title || 'Reported content')}</h3><p>{String(report.description || report.reason)}</p><form className="domain-inline-form" onSubmit={async (event) => { event.preventDefault(); setError(''); setNotice(''); try { await communityApi.reports.appeal(report.id, reason); setNotice('Appeal submitted for moderator review.'); } catch (caught) { setError(errorText(caught, 'Unable to submit appeal.')); } }}><label>Appeal reason<textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} required /></label><button className="workspace-primary-button">Submit appeal</button>{error && <div className="workspace-api-error">{error}</div>}{notice && <div className="workspace-notice">{notice}</div>}</form></article>;
+  return <article className="workspace-record-card"><h3>{String(report.title || 'Reported content')}</h3></article>;
 }

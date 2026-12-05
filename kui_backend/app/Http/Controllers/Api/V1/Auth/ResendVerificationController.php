@@ -26,6 +26,6 @@ class ResendVerificationController extends Controller
             'success' => true,
             'message' => 'If the account is eligible, a verification email will be sent.',
             'data' => null,
-        ]);
+        ], 200);
     }
 }

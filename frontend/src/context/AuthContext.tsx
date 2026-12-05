@@ -6,30 +6,47 @@ interface AuthContextValue {
   user: KuiUser | null;
   loading: boolean;
   login: (registrationNo: string, password: string) => Promise<void>;
-  register: (data: { registration_no: string; first_name: string; last_name: string; email: string; password: string; password_confirmation: string; department_id: number }) => Promise<void>;
+  register: (data: { registration_no: string; first_name: string; last_name: string; email: string; password: string; password_confirmation: string; department_id: string }) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function applyAuthResponse(response: AuthResponse) {
-  const access = response.data?.access_token || response.access || response.access_token;
-  if (access) saveTokens(access);
-  const user = response.data?.user || response.user;
-  if (!user) return undefined;
-  const details = user as {
-    user_id?: number | string;
-    first_name?: string;
-    last_name?: string;
-    display_name?: string | null;
-  } & Partial<KuiUser>;
+function normalizeUser(raw: Record<string, unknown>, department?: unknown, access?: { roles?: Array<{ role_name?: string; role_key?: string }>; permissions?: Array<{ permission_key?: string }> }): KuiUser {
+  const fullName = [raw.first_name, raw.last_name].filter(Boolean).join(' ');
+  const priorities: KuiUser['role'][] = ['Super Admin', 'Admin', 'Leader', 'Trusted', 'Student', 'Guest'];
+  const assignedRoles = access?.roles?.map((role) => (role.role_name || role.role_key || '').toLowerCase().replace(/_/g, ' ')) || [];
+  const assignedRole = priorities.find((role) => assignedRoles.includes(role.toLowerCase())) || 'Student';
   return {
-    id: details.user_id ?? details.id ?? '',
-    name: details.display_name || [details.first_name, details.last_name].filter(Boolean).join(' ') || details.name || details.email,
-    email: details.email,
-    role: details.role || 'Student',
-  } as KuiUser;
+    id: (raw.user_id ?? raw.id ?? '') as number | string,
+    name: String(fullName || raw.display_name || raw.registration_no || 'KUI student'),
+    email: String(raw.email || ''),
+    role: assignedRole,
+    department: typeof department === 'object' && department !== null && 'department_name' in department ? String(department.department_name) : undefined,
+    permissions: access?.permissions?.map((permission) => permission.permission_key || '').filter(Boolean),
+  };
+}
+
+function findAccessToken(value: unknown, depth = 0): string | undefined {
+  if (depth > 5 || typeof value !== 'object' || value === null) return undefined;
+
+  if ('access_token' in value && typeof value.access_token === 'string' && value.access_token.trim()) {
+    return value.access_token.trim();
+  }
+
+  for (const nested of Object.values(value)) {
+    const accessToken = findAccessToken(nested, depth + 1);
+    if (accessToken) return accessToken;
+  }
+
+  return undefined;
+}
+
+function applyAuthResponse(response: AuthResponse): string | undefined {
+  const accessToken = findAccessToken(response);
+  if (accessToken) saveTokens(accessToken);
+  return accessToken;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -44,14 +61,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const response = await authApi.me();
-      const profile = response.data.user;
-      setUser({
-        id: String(profile.user_id ?? profile.id ?? ''),
-        name: String(profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email || ''),
-        email: String(profile.email || ''),
-        role: (profile.role as KuiUser['role']) || 'Student',
-      });
+      const profile = await authApi.me();
+      const access = await authApi.myAccess();
+      setUser(normalizeUser(profile.data.user, profile.data.department, access.data));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) clearTokens();
       throw error;
@@ -74,20 +86,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const finishAuthentication = useCallback(async (response: AuthResponse) => {
-    const returnedUser = applyAuthResponse(response);
-    if (!hasAccessToken()) throw new Error('The API did not return an access token.');
-    if (returnedUser) {
-      setUser(returnedUser);
-    } else {
-      const response = await authApi.me();
-      const profile = response.data.user;
-      setUser({
-        id: String(profile.user_id ?? profile.id ?? ''),
-        name: String(profile.display_name || [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email || ''),
-        email: String(profile.email || ''),
-        role: (profile.role as KuiUser['role']) || 'Student',
-      });
-    }
+    const accessToken = applyAuthResponse(response);
+    if (!accessToken) throw new Error('The API did not return an access token.');
+    const [profile, access] = await Promise.all([authApi.me(), authApi.myAccess()]);
+    setUser(normalizeUser(profile.data.user, profile.data.department, access.data));
   }, []);
 
   const login = useCallback(async (registrationNo: string, password: string) => {
@@ -101,16 +103,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string;
     password: string;
     password_confirmation: string;
-    department_id: number;
+    department_id: string;
   }) => {
     await authApi.register(data);
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await authApi.logout();
-    } catch {
-      // Local credentials are cleared even if the server cannot revoke the token.
+      if (hasAccessToken()) await authApi.logout();
     } finally {
       clearTokens();
       setUser(null);

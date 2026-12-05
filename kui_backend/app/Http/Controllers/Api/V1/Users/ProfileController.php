@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\V1\Users;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\ProfileRequest;
-use Illuminate\Foundation\Auth\User;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,7 +12,17 @@ class ProfileController extends Controller
 {
     public function index(): JsonResponse
     {
-        $users = User::all();
+        $users = User::query()
+            ->get([
+                'user_id',
+                'registration_no',
+                'email',
+                'first_name',
+                'last_name',
+                'display_name',
+                'account_status',
+                'department_id',
+            ]);
 
         return response()->json([
             'message' => 'Users retrieved successfully.',

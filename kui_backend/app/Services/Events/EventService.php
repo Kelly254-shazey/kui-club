@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Models\Event;
 use App\Models\EventInvitation;
 use Illuminate\Auth\Access\AuthorizationException;
-
+use App\Services\DatabaseActorContext;
 
 class EventService
 {   

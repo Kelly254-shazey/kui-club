@@ -13,12 +13,12 @@ import { ProjectIdeasView, ProjectShowcaseView, ResourceLibraryView } from './do
 import PublicSite from './PublicSite';
 import { ApiError, apiGet, apiPatch } from './api/client';
 import {
-  adminApi, collections, leaderApi, membershipApi, recordApi,
+  adminApi, collectionItems, collections, leaderApi, membershipApi, recordApi,
   type ApiCollection, type ApiRecord, type KuiUser, type UserRole,
 } from './api/endpoints';
 import { useAuth } from './context/AuthContext';
-import { EventsView, ForumsView, GroupsView, ReportsView } from './community/CommunityViews';
-import { registerClubEvent } from './community/eventStore';
+import { EventsView, ForumsView, GroupsView, ReportView } from './community/CommunityViews';
+import { communityApi } from './api/endpoints';
 import { useScrollDirection } from './useScrollDirection';
 
 type WorkspacePage =
@@ -58,11 +58,6 @@ const details: Record<WorkspacePage, { title: string; description: string }> = {
 };
 
 const collectionsForPage: Partial<Record<WorkspacePage, ApiCollection>> = {
-  forums: collections.forums,
-  groups: collections.groups,
-  events: collections.events,
-  notifications: collections.notifications,
-  moderation: collections.reports,
 };
 
 function pageForPath(path: string): WorkspacePage {
@@ -92,6 +87,7 @@ export default function App() {
       <Route path="/contact" element={<PublicSite page="contact" />} />
       <Route path="/login" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="login" />} />
       <Route path="/register" element={user ? <Navigate to="/app" replace /> : <AuthRoute mode="register" />} />
+      <Route path="/forgot-password" element={<AuthRoute mode="forgot" />} />
       <Route path="/verify-email" element={<AuthRoute mode="verify" />} />
       <Route path="/reset-password" element={<AuthRoute mode="reset" />} />
       <Route path="/app/*" element={user ? <Workspace user={user} /> : <Navigate to="/login" replace state={{ from: location }} />} />
@@ -100,7 +96,7 @@ export default function App() {
   );
 }
 
-function AuthRoute({ mode }: { mode: 'login' | 'register' | 'verify' | 'reset' }) {
+function AuthRoute({ mode }: { mode: 'login' | 'register' | 'forgot' | 'verify' | 'reset' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const routeState = location.state as { from?: { pathname?: unknown }; registerEventId?: unknown; passwordResetComplete?: unknown } | null;
@@ -109,8 +105,7 @@ function AuthRoute({ mode }: { mode: 'login' | 'register' | 'verify' | 'reset' }
   const destination = typeof requestedPath === 'string' && /^\/app(?:\/|$)/.test(requestedPath) ? requestedPath : '/app';
   return <Auth key={location.pathname} initialMode={mode} initialSuccess={routeState?.passwordResetComplete === true ? 'Password reset complete. Sign in with your new password.' : ''} pendingEventRegistration={Boolean(registerEventId)} onAuthenticated={() => {
     if (registerEventId) {
-      registerClubEvent(registerEventId);
-      navigate('/events', { replace: true });
+      void communityApi.events.register(registerEventId).then(() => navigate('/events', { replace: true, state: { eventRegistrationComplete: true } })).catch(() => navigate('/events', { replace: true, state: { eventRegistrationFailed: true } }));
       return;
     }
     navigate(destination, { replace: true });
@@ -128,14 +123,7 @@ function Workspace({ user }: { user: KuiUser }) {
   const [unread, setUnread] = useState(0);
   const headerHidden = useScrollDirection();
 
-  useEffect(() => {
-    if (page !== 'notifications') {
-      void recordApi.list(collections.notifications).then((response) => {
-        const items = Array.isArray(response) ? response : response.results;
-        setUnread(items.filter((item) => item.is_read !== true).length);
-      }).catch(() => undefined);
-    }
-  }, [page]);
+  useEffect(() => { setUnread(0); }, [page]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -147,7 +135,7 @@ function Workspace({ user }: { user: KuiUser }) {
 
   return (
     <div className={`workspace ${dark ? 'workspace-dark' : ''}`}>
-      <Sidebar items={visibleNav} currentPage={page} userName={user.name} userRole={user.role} unread={unread} open={menuOpen} onClose={() => setMenuOpen(false)} onSignOut={() => { logout(); navigate('/'); }} />
+      <Sidebar items={visibleNav} currentPage={page} userName={user.name} userRole={user.role} unread={unread} open={menuOpen} onClose={() => setMenuOpen(false)} onSignOut={() => { void logout().catch(() => undefined).finally(() => navigate('/')); }} />
       <main className="workspace-main">
         <Navbar title={activePage.title} userRole={user.role} unread={unread} query={query} dark={dark} hidden={headerHidden} onQueryChange={setQuery} onThemeToggle={() => setDark((value) => !value)} onMenuOpen={() => setMenuOpen(true)} />
         <div className="workspace-content">
@@ -160,9 +148,9 @@ function Workspace({ user }: { user: KuiUser }) {
             <Route path="groups" element={<><GroupsView user={user} />{['Leader', 'Admin', 'Super Admin'].includes(user.role) && <GroupReviewPanel />}</>} />
             <Route path="events" element={<EventsView user={user} />} />
             <Route path="membership" element={<MembershipView />} />
-            <Route path="notifications" element={<CollectionView page="notifications" query={query} />} />
+            <Route path="notifications" element={<MissingApiFeature title="Notifications" />} />
             <Route path="profile" element={<ProfileView user={user} />} />
-            <Route path="reports" element={<ReportsView user={user} />} />
+            <Route path="reports" element={<ReportView user={user} />} />
             <Route path="admin" element={<AccessGate user={user} roles={['Admin', 'Super Admin']}><AdminView /></AccessGate>} />
             <Route path="settings" element={<SettingsView onTheme={setDark} />} />
             <Route path="*" element={<Navigate to="/app" replace />} />
@@ -184,8 +172,12 @@ function Dashboard({ user }: { user: KuiUser }) {
 
 function WorkspaceStat({ icon: Icon, label, endpoint }: { icon: typeof BookOpen; label: string; endpoint: string }) {
   const [count, setCount] = useState<number | null>(null);
-  useEffect(() => { void apiGet<unknown>(endpoint).then((response) => setCount(Array.isArray(response) ? response.length : Number((response as { count?: number }).count ?? 0))).catch(() => setCount(null)); }, [endpoint]);
+  useEffect(() => { void apiGet<unknown>(endpoint).then((response) => { const data = typeof response === 'object' && response !== null && 'data' in response ? (response as { data: unknown }).data : response; const rows = typeof data === 'object' && data !== null && 'data' in data ? (data as { data: unknown }).data : data; setCount(Array.isArray(rows) ? rows.length : Number((rows as { total?: number; count?: number } | null)?.total ?? (rows as { count?: number } | null)?.count ?? 0)); }).catch(() => setCount(null)); }, [endpoint]);
   return <article className="workspace-stat-card"><span><Icon size={19} /></span><small>{label}</small><strong>{count === null ? '—' : count}</strong><em>Live from KUI</em></article>;
+}
+
+function MissingApiFeature({ title }: { title: string }) {
+  return <section className="workspace-module"><h2>{title}</h2><div className="workspace-empty">This feature is not available through the current KUI API.</div></section>;
 }
 
 function CollectionView({ page, query }: { page: WorkspacePage; query: string }) {
@@ -202,13 +194,13 @@ function CollectionView({ page, query }: { page: WorkspacePage; query: string })
 
   const reload = async () => {
     const response = await recordApi.list(collection);
-    setItems(Array.isArray(response) ? response : response.results);
+    setItems(collectionItems(response));
   };
   useEffect(() => {
     let active = true;
     setLoading(true);
     recordApi.list(collection)
-      .then((response) => active && setItems(Array.isArray(response) ? response : response.results))
+      .then((response) => active && setItems(collectionItems(response)))
       .catch((caught: unknown) => active && setError(caught instanceof ApiError ? caught.message : 'Unable to load records from the API.'))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
@@ -288,85 +280,60 @@ function CollectionView({ page, query }: { page: WorkspacePage; query: string })
 
 function MembershipView() {
   const [plans, setPlans] = useState<ApiRecord[]>([]);
-  const [status, setStatus] = useState<ApiRecord | null>(null);
   const [error, setError] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   useEffect(() => {
-    void Promise.all([membershipApi.plans(), membershipApi.status()])
-      .then(([nextPlans, nextStatus]) => {
-        setPlans(Array.isArray(nextPlans) ? nextPlans : []);
-        setStatus(nextStatus);
-      }).catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : 'Unable to load membership information.'));
+    void membershipApi.plans().then((response) => setPlans(response.data)).catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : 'Unable to load membership plans.'));
   }, []);
   const checkout = async (id: string | number) => {
     try {
-      const { checkout_url } = await membershipApi.checkout(id);
+      if (!phoneNumber.trim()) throw new Error('Enter the phone number to use for checkout.');
+      const { data: { checkout_url } } = await membershipApi.checkout(id, phoneNumber, crypto.randomUUID());
       if (!checkout_url) throw new Error('The API did not return a checkout URL.');
-      window.location.assign(checkout_url);
+      const checkoutUrl = new URL(checkout_url);
+      if (checkoutUrl.protocol !== 'https:') throw new Error('The API returned an insecure checkout URL.');
+      window.location.assign(checkoutUrl.toString());
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to start checkout.'); }
   };
-  const callbackRef = new URLSearchParams(window.location.search).get('reference');
-  useEffect(() => {
-    if (callbackRef) void membershipApi.verify(callbackRef).then(setStatus).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to verify payment.'));
-  }, [callbackRef]);
-  return <section className="workspace-module"><div className="workspace-membership-banner"><div><span className="workspace-eyebrow">SERVER-VERIFIED STATUS</span><h2>{String(status?.status || 'Checking membership')}</h2><p>Membership access is activated only after the backend verifies the payment.</p></div><GraduationCap size={42} /></div>{error && <div className="workspace-api-error">{error}</div>}<div className="workspace-card-grid">{plans.map((plan) => <article className="workspace-record-card" key={plan.id}><span className="record-type">MEMBERSHIP PLAN</span><h3>{String(plan.name || plan.title || 'Plan')}</h3><p>{String(plan.description || '')}</p><strong>{String(plan.price || '')}</strong><button className="workspace-primary-button" onClick={() => void checkout(plan.id)}>Continue to secure checkout <ArrowUpRight size={15} /></button></article>)}</div></section>;
+  return <section className="workspace-module"><div className="workspace-membership-banner"><div><span className="workspace-eyebrow">SERVER-VERIFIED STATUS</span><h2>Payment confirmation is handled by the payment webhook</h2><p>The API has no membership status lookup endpoint.</p></div><GraduationCap size={42} /></div>{error && <div className="workspace-api-error">{error}</div>}<label>Phone number for checkout<input value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} required /></label><div className="workspace-card-grid">{plans.map((plan) => <article className="workspace-record-card" key={String(plan.membership_plan_id || plan.id)}><span className="record-type">MEMBERSHIP PLAN</span><h3>{String(plan.name || plan.title || 'Plan')}</h3><p>{String(plan.description || '')}</p><strong>{String(plan.price || '')}</strong><button className="workspace-primary-button" disabled={!phoneNumber.trim()} onClick={() => void checkout(String(plan.membership_plan_id || plan.id))}>Continue to secure checkout <ArrowUpRight size={15} /></button></article>)}</div></section>;
 }
 
 function ProfileView({ user }: { user: KuiUser }) {
+  const { refreshUser } = useAuth();
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [notice, setNotice] = useState('');
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    try { await apiPatch<KuiUser>('/profile/', { name, email }); setNotice('Profile saved.'); }
+    try { await apiPatch<KuiUser>('/users/profile', { first_name: name.trim().split(/\s+/)[0], last_name: name.trim().split(/\s+/).slice(1).join(' ') }); await refreshUser(); setNotice('Profile saved. Email changes are not supported by the API.'); }
     catch (caught) { setNotice(caught instanceof Error ? caught.message : 'Unable to update profile.'); }
   };
-  return <section className="workspace-module"><h2>My profile</h2><form className="workspace-create-form" onSubmit={submit}><label>Full name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>University email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Department<input value={user.department || ''} readOnly /></label><button className="workspace-primary-button">Save profile</button>{notice && <p>{notice}</p>}</form></section>;
+  return <section className="workspace-module"><h2>My profile</h2><form className="workspace-create-form" onSubmit={submit}><label>Full name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>University email<input type="email" value={email} readOnly /></label><label>Department<input value={user.department || ''} readOnly /></label><button className="workspace-primary-button">Save profile</button>{notice && <p>{notice}</p>}</form></section>;
 }
 
 function AdminView() {
-  const [logs, setLogs] = useState<ApiRecord[]>([]);
-  const [users, setUsers] = useState<ApiRecord[]>([]);
-  const [departments, setDepartments] = useState<ApiRecord[]>([]);
-  const [reports, setReports] = useState<ApiRecord[]>([]);
+  const [dashboard, setDashboard] = useState<ApiRecord | null>(null);
+  const [settings, setSettings] = useState<ApiRecord[]>([]);
+  const [flags, setFlags] = useState<ApiRecord[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
-    void Promise.all([adminApi.auditLogs(), adminApi.users(), adminApi.departments(), adminApi.reports()])
-      .then(([audit, directory, approvedDepartments, moderationReports]) => {
-        setLogs(Array.isArray(audit) ? audit : audit.results);
-        setUsers(Array.isArray(directory) ? directory : directory.results);
-        setDepartments(Array.isArray(approvedDepartments) ? approvedDepartments : approvedDepartments.results);
-        setReports(Array.isArray(moderationReports) ? moderationReports : moderationReports.results);
+    void Promise.all([adminApi.dashboard(), adminApi.settings(), adminApi.featureFlags()])
+      .then(([overview, settingRows, flagRows]) => {
+        setDashboard(overview.data as ApiRecord);
+        setSettings(settingRows.data);
+        setFlags(flagRows.data);
       }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to load admin data.'));
   }, []);
-  const [notice, setNotice] = useState('');
-  const perform = async (operation: () => Promise<unknown>, success: string) => {
-    try { await operation(); setNotice(success); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'The administrative action failed.'); }
-  };
-  return <section className="workspace-module"><span className="workspace-eyebrow">ADMIN / SUPER ADMIN</span>{error && <div className="workspace-api-error">{error}</div>}{notice && <p className="workspace-notice">{notice}</p>}
-    <h2>Role assignments</h2><div className="workspace-card-grid">{users.map((user) => <article className="workspace-record-card" key={user.id}><h3>{String(user.name || user.email || user.id)}</h3><p>{String(user.role || 'Student')}</p><select aria-label={`Role for ${user.name || user.id}`} defaultValue={String(user.role || 'Student')} onChange={(event) => void adminApi.grantRole(user.id, event.target.value as UserRole).catch((caught) => setError(caught instanceof Error ? caught.message : 'Role update failed.'))}><option>Student</option><option>Trusted</option><option>Leader</option><option>Admin</option><option>Super Admin</option></select></article>)}</div>
-    <h2>Department approvals</h2><div className="workspace-card-grid">{departments.map((department) => <article className="workspace-record-card" key={department.id}><h3>{String(department.name || department.title || 'Department')}</h3><p>{String(department.status || 'Awaiting approval')}</p><button className="workspace-secondary-button" onClick={() => void perform(() => adminApi.approveDepartment(department.id), 'Department approved.')}>Approve department</button></article>)}</div>
-    <h2>Reports & moderation</h2><div className="workspace-card-grid">{reports.map((report) => <article className="workspace-record-card" key={report.id}><h3>{String(report.title || 'Reported content')}</h3><p>{String(report.description || report.reason || '')}</p><div className="record-actions"><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restrict'), 'Report restricted.')}>Restrict</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'remove'), 'Report removed.')}>Remove</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restore'), 'Report decision restored.')}>Restore</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'dismiss'), 'Report dismissed.')}>Dismiss</button></div></article>)}</div>
-    <h2>Payment operations</h2><button className="workspace-primary-button" onClick={() => void perform(() => adminApi.reconcilePayments(), 'Payment reconciliation started.')}>Reconcile pending payments</button>
-    <h2>Audit log</h2><div className="workspace-audit-list">{logs.map((entry) => <div key={entry.id}><b>{String(entry.action || entry.title || 'Administrative action')}</b><small>{String(entry.created_at || '')}</small></div>)}</div>
-  </section>;
+  return <section className="workspace-module"><span className="workspace-eyebrow">ADMIN / SUPER ADMIN</span><h2>Admin dashboard</h2>{error && <div className="workspace-api-error">{error}</div>}<pre>{dashboard ? JSON.stringify(dashboard, null, 2) : 'Loading dashboard…'}</pre><h3>Platform settings</h3>{settings.map((item) => <p key={String(item.setting_key || item.key)}>{String(item.setting_key || item.key)}: {String(item.setting_value || '')}</p>)}<h3>Feature flags</h3>{flags.map((item) => <p key={String(item.flag_key || item.key)}>{String(item.flag_key || item.key)}: {String(item.is_enabled ?? item.enabled ?? '')}</p>)}<p>Role assignment, department approval, audit log, and payment reconciliation controls have no corresponding API endpoints.</p></section>;
 }
 
 function GroupReviewPanel() {
   const [requests, setRequests] = useState<ApiRecord[]>([]);
   const [error, setError] = useState('');
-  const reload = () => leaderApi.joinRequests()
-    .then((response) => setRequests(Array.isArray(response) ? response : response.results))
-    .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to load group join requests.'));
-  useEffect(() => { void reload(); }, []);
-  const review = async (id: string | number, decision: 'approve' | 'reject') => {
-    try { await leaderApi.reviewJoinRequest(id, decision); await reload(); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to review this request.'); }
-  };
-  return <section className="workspace-module"><span className="workspace-eyebrow">LEADER WORKSPACE</span><h2>Group join requests</h2>{error && <div className="workspace-api-error">{error}</div>}{requests.length ? <div className="workspace-card-grid">{requests.map((request) => <article className="workspace-record-card" key={request.id}><h3>{String(request.user_name || request.name || 'Student')}</h3><p>{String(request.message || request.group_name || 'Join request')}</p><div className="record-actions"><button onClick={() => void review(request.id, 'approve')}>Approve</button><button onClick={() => void review(request.id, 'reject')}>Decline</button></div></article>)}</div> : !error && <div className="workspace-empty">No pending join requests.</div>}</section>;
+  return <section className="workspace-module"><span className="workspace-eyebrow">LEADER WORKSPACE</span><h2>Group join requests</h2><p>Requests are available from the API only when queried for a specific group. Choose a group to review its requests.</p>{error && <div className="workspace-api-error">{error}</div>}<div className="workspace-empty">This panel needs a group selection before it can call the group scoped endpoint.</div></section>;
 }
 
 function SettingsView({ onTheme }: { onTheme: (dark: boolean) => void }) {
   const [theme, setTheme] = useState(localStorage.getItem('kui-theme') || 'light');
-  return <section className="workspace-module"><h2>Workspace settings</h2><label className="workspace-setting-row">Appearance<select value={theme} onChange={(event) => { const next = event.target.value; setTheme(next); onTheme(next === 'dark'); }}><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="workspace-setting-row"><span><b>Account details</b><small>Update name and email from your profile.</small></span><Link to="/app/profile">Manage profile <ChevronRight size={15} /></Link></div></section>;
+  return <section className="workspace-module"><h2>Workspace settings</h2><label className="workspace-setting-row">Appearance<select value={theme} onChange={(event) => { const next = event.target.value; setTheme(next); onTheme(next === 'dark'); }}><option value="light">Light</option><option value="dark">Dark</option></select></label><div className="workspace-setting-row"><span><b>Account details</b><small>Update your name from your profile. Email updates are not supported.</small></span><Link to="/app/profile">Manage profile <ChevronRight size={15} /></Link></div></section>;
 }

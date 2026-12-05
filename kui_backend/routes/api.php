@@ -31,9 +31,11 @@ use App\Http\Controllers\Api\V1\Users\PreferenceController;
 use App\Http\Controllers\Api\V1\Users\ProfileController;
 use App\Http\Controllers\Api\V1\Academic\DepartmentController;
 use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
-
+use App\Http\Controllers\Api\V1\Api\StatusController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/status', [StatusController::class, 'index']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
@@ -60,7 +62,8 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::prefix('users')->middleware('auth:sanctum')->group(function () {
-        Route::get('/', [ProfileController::class, 'index']);
+    Route::get('/', [ProfileController::class, 'index'])
+        ->middleware('permission:users.manage');
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::get('/preferences', [PreferenceController::class, 'show']);
@@ -259,8 +262,10 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/content-reports', [ContentReportController::class, 'store']);
-            Route::get('/reports', [ModerationQueueController::class, 'index']);
-            Route::get('/reports/{reportId}', [ModerationQueueController::class, 'show']);
+            Route::get('/reports', [ModerationQueueController::class, 'index'])
+                ->middleware('permission:moderation.review');
+            Route::get('/reports/{reportId}', [ModerationQueueController::class, 'show'])
+                ->middleware('permission:moderation.review');
             Route::post('/actions', [ModerationActionController::class, 'store']);
             Route::post('/appeals', [ModerationAppealController::class, 'store']);
             Route::post('/appeals/{appealId}/decision', [ModerationAppealController::class, 'decide']);

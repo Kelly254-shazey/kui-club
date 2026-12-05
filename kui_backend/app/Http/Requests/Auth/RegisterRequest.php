@@ -34,13 +34,11 @@ class RegisterRequest extends FormRequest
                 'required',
                 'string',
                 'max:40',
-                Rule::unique('users', 'registration_no'),
             ],
             'email' => [
                 'required',
                 'email',
                 'max:254',
-                Rule::unique('users', 'email'),
             ],
             'password' => 'required|string|min:8|confirmed',
             'first_name' => 'required|string|max:100',
@@ -73,13 +71,13 @@ class RegisterRequest extends FormRequest
                 $emailMatch = [];
 
                 if (! preg_match(
-                    "#^({$departmentCode})([0-9]{4})([0-9]{2})@student\.kibu\.ac\.ke$#i",
+                    "#^({$departmentCode})([0-9]*)([0-9]{2})@student\.kibu\.ac\.ke$#i",
                     $this->input('email'),
                     $emailMatch
                 )) {
                     $validator->errors()->add(
                         'email',
-                        "Email must follow the format" . $departmentCode . "...@student.kibu.ac.ke or bit...@student.kibu.ac.ke."
+                        "Invalid student email address for the selected department."
                     );
 
                     return;
@@ -88,13 +86,13 @@ class RegisterRequest extends FormRequest
                 $registrationMatch = [];
 
                 if (! preg_match(
-                    "#^({$departmentCode})/([0-9]{4})/([0-9]{2})$#i",
+                    "#^({$departmentCode})/([0-9]*)/([0-9]{2})$#i",
                     $this->input('registration_no'),
                     $registrationMatch
                 )) {
                     $validator->errors()->add(
                         'registration_no',
-                        "Registration number must follow the format" . $departmentCode . "/.../... or bit/.../..."
+                        "Invalid registration number"
                     );
 
                     return;

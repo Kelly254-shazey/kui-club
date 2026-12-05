@@ -49,7 +49,9 @@ class ChangePasswordController extends Controller
         $user->tokens()->delete();
 
         return response()->json([
+            'success' => true,
             'message' => 'Password changed successfully. Please log in again.',
-        ]);
+            'data' => null
+        ], 200);
     }
 }

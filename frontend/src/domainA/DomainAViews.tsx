@@ -12,8 +12,8 @@ import { useDomainPage } from './useDomainPage';
 import { claimStarterIdea, createProjectIdea, decideProjectRequest, requestProjectCollaboration, useProjectIdeas, useProjectNotices, type LocalProjectIdea } from './projectIdeasStore';
 import { addShowcaseComment, claimStarterProject, createShowcaseProject, rateShowcaseProject, updateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './projectShowcaseStore';
 
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-const resourceExtensions = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx', 'mp4', 'png', 'jpg', 'jpeg', 'webp']);
+const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+const resourceExtensions = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'mp4']);
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp']);
 
 function text(value: unknown, fallback = ''): string {
@@ -40,7 +40,7 @@ function safeHttpUrl(value: unknown): string {
 function validateFile(file: File, extensions: Set<string>): string | null {
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
   if (!extensions.has(extension)) return 'This file type is not supported.';
-  if (file.size > MAX_UPLOAD_BYTES) return 'Files must be 25 MB or smaller.';
+  if (file.size > MAX_UPLOAD_BYTES) return 'Files must be 20 MB or smaller.';
   return null;
 }
 
@@ -91,7 +91,7 @@ function SearchAndPagination({
   count?: number;
 }) {
   return <div className="domain-list-controls">
-    <div className="domain-search"><Search size={16} /><input aria-label="Search published content" value={value} onChange={(event) => onSearch(event.target.value)} placeholder="Search published content…" />{value && <button type="button" aria-label="Clear search" onClick={() => onSearch('')}><X size={14} /></button>}</div>
+    <label className="domain-search"><Search size={16} /><input value={value} onChange={(event) => onSearch(event.target.value)} placeholder="Search published content…" /></label>
     <span className="domain-result-count">{count === undefined ? 'Search results' : `${count} results`}</span>
     <div className="domain-pagination">
       <button className="workspace-secondary-button" disabled={page <= 1} onClick={() => onPageChange(page - 1)}><ChevronLeft size={14} />Previous</button>
@@ -113,8 +113,10 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('Lecture notes');
-  const [course, setCourse] = useState('');
+  const [category, setCategory] = useState('');
+  const [resourceType, setResourceType] = useState('lecture_note');
+  const [categoryOptions, setCategoryOptions] = useState<Array<{ category_id: number; category_name: string }>>([]);
+  const [sharingPolicy, setSharingPolicy] = useState('author_owned');
   const [externalUrl, setExternalUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -122,6 +124,13 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
   const [error, setError] = useState('');
   const searchTerm = [query, search].filter(Boolean).join(' ').trim();
   const list = useDomainPage<ResourceRecord>(domainAApi.resources.list, searchTerm, page);
+
+  useEffect(() => {
+    void domainAApi.resources.categories().then((response) => {
+      setCategoryOptions(response.data);
+      if (response.data[0]) setCategory(response.data[0].category_name);
+    }).catch((caught) => setError(messageOf(caught, 'Unable to load resource categories.')));
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -141,19 +150,21 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
         const data = new FormData();
         data.append('title', title.trim());
         data.append('description', description.trim());
-        data.append('category', category);
-        data.append('course', course.trim());
+        const categoryId = categoryOptions.find((item) => item.category_name === category)?.category_id;
+        if (!categoryId) throw new Error('Select a category supplied by the KUI API.');
+        data.append('category_id', String(categoryId));
+        data.append('resource_type', resourceType);
+        data.append('sharing_policy', sharingPolicy);
         if (safeExternalUrl) data.append('external_url', safeExternalUrl);
         data.append('file', file);
         await domainAApi.resources.upload(data);
       } else {
-        await domainAApi.resources.create({
-          title: title.trim(), description: description.trim(), category, course: course.trim(), external_url: safeExternalUrl,
-        });
+        const categoryId = categoryOptions.find((item) => item.category_name === category)?.category_id;
+        if (!categoryId) throw new Error('Select a category supplied by the KUI API.');
+        await domainAApi.resources.create({ title: title.trim(), description: description.trim(), category_id: categoryId, resource_type: resourceType, sharing_policy: sharingPolicy, external_url: safeExternalUrl });
       }
       setTitle('');
       setDescription('');
-      setCourse('');
       setExternalUrl('');
       setFile(null);
       setShowForm(false);
@@ -170,8 +181,8 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
     setNotice('');
     setError('');
     try {
-      const { download_url } = await domainAApi.resources.download(resource.id);
-      const url = safeHttpUrl(download_url);
+      const downloadUrl = await domainAApi.resources.download(resource.content_id as number | string || resource.id);
+      const url = downloadUrl.startsWith('blob:') ? downloadUrl : safeHttpUrl(downloadUrl);
       if (!url) throw new Error('The API did not return a valid secure download link.');
       window.location.assign(url);
     } catch (caught) {
@@ -193,15 +204,16 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
     <p className="domain-notice"><ShieldAlert size={15} />The server remains authoritative for file validation, publication/review status and access checks.</p>
     {(notice || error) && <p className={error ? 'workspace-api-error' : 'workspace-notice'} role={error ? 'alert' : 'status'}>{error || notice}{notice && <Link to="/app/notifications"> View notifications</Link>}</p>}
     {showForm && <form className="workspace-create-form domain-form" onSubmit={(event) => void submit(event)}>
-      <div className="domain-form-title"><h3>Share learning material</h3><span>Files above 25 MB are rejected before upload.</span></div>
+      <div className="domain-form-title"><h3>Share learning material</h3><span>Files above 20 MB are rejected before upload.</span></div>
       <div className="domain-form-grid">
         <label>Resource title<input value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={160} /></label>
-        <label>Resource type<select value={category} onChange={(event) => setCategory(event.target.value)}><option>Lecture notes</option><option>Past papers</option><option>Journals</option><option>Tutorials</option><option>Practicals</option><option>Video tutorial</option></select></label>
-        <label>Course / subject<input value={course} onChange={(event) => setCourse(event.target.value)} placeholder="e.g. Data Structures" /></label>
+        <label>Resource category<select value={category} onChange={(event) => setCategory(event.target.value)} required><option value="">Select category</option>{categoryOptions.map((option) => <option key={option.category_id}>{option.category_name}</option>)}</select></label>
+        <label>Resource type<select value={resourceType} onChange={(event) => setResourceType(event.target.value)}>{['lecture_note','past_paper','journal','tutorial','practical','video_tutorial','reference','other'].map((type) => <option key={type}>{type}</option>)}</select></label>
+        <label>Sharing policy<select value={sharingPolicy} onChange={(event) => setSharingPolicy(event.target.value)}><option value="author_owned">Author owned</option><option value="club_approved">Club approved</option><option value="licensed">Licensed</option><option value="restricted">Restricted</option></select></label>
         <label>Video or practical link (optional)<input type="url" value={externalUrl} onChange={(event) => setExternalUrl(event.target.value)} placeholder="https://…" /></label>
       </div>
       <label>Description<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={2000} /></label>
-      <label>Upload file (optional)<input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.png,.jpg,.jpeg,.webp" onChange={(event) => setFile(event.target.files?.[0] || null)} /><small>Accepted: PDF, Word, PowerPoint, MP4 and common image formats · 25 MB max.</small></label>
+      <label>Upload file (optional)<input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.mp4" onChange={(event) => setFile(event.target.files?.[0] || null)} /><small>Accepted: PDF, Word, PowerPoint, Excel and MP4 · 20 MB max.</small></label>
       {file && <p className="domain-selected-file"><FileText size={15} />{file.name} · {fileSize(file.size)}</p>}
       <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button" disabled={submitting}>{submitting ? 'Sending to KUI API…' : 'Submit resource'}</button></div>
     </form>}
@@ -223,7 +235,7 @@ function ResourceCard({
   onNotice: (message: string) => void;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
-  const [reason, setReason] = useState('Copyright or ownership concern');
+  const [reason, setReason] = useState('copyright');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const report = async (event: FormEvent) => {
@@ -231,7 +243,7 @@ function ResourceCard({
     setBusy(true);
     onError('');
     try {
-      await domainAApi.resources.report(resource.id, reason, details.trim());
+      await domainAApi.resources.report(resource.content_id as number | string || resource.id, reason, details.trim());
       setReportOpen(false);
       setDetails('');
       onNotice('Report sent to the moderation queue.');
@@ -259,7 +271,7 @@ function ResourceCard({
       <button className="domain-report-button" type="button" onClick={() => setReportOpen((value) => !value)}><ShieldAlert size={13} />Report</button>
     </div>
     {reportOpen && <form className="domain-inline-form" onSubmit={(event) => void report(event)}>
-      <label>Reason<select value={reason} onChange={(event) => setReason(event.target.value)}><option>Copyright or ownership concern</option><option>Incorrect or outdated material</option><option>Unsafe or inappropriate content</option><option>Other</option></select></label>
+      <label>Reason<select value={reason} onChange={(event) => setReason(event.target.value)}><option value="copyright">Copyright or ownership concern</option><option value="incorrect_material">Incorrect or outdated material</option><option value="unsafe_file">Unsafe or inappropriate content</option><option value="other">Other</option></select></label>
       <label>Details<textarea value={details} onChange={(event) => setDetails(event.target.value)} rows={2} required maxLength={1000} /></label>
       <div><button type="button" className="workspace-secondary-button" onClick={() => setReportOpen(false)}>Cancel</button><button className="workspace-primary-button" disabled={busy}>{busy ? 'Sending…' : 'Send report'}</button></div>
     </form>}
@@ -365,7 +377,7 @@ export function ProjectShowcaseView({ query, user }: { query: string; user: KuiU
       {screenshot && <p className="domain-selected-file"><FileText size={15} />{screenshot.name} · {fileSize(screenshot.size)}</p>}
       <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button">Publish project</button></div>
     </form>}
-    <div className="domain-list-controls"><div className="domain-search"><Search size={16} /><input aria-label="Search projects" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects, technologies or owners…" />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}</div><span className="domain-result-count">{filteredProjects.length} projects</span></div>
+    <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search projects, technologies or owners…" /></label><span className="domain-result-count">{filteredProjects.length} projects</span></div>
     {!filteredProjects.length && <div className="workspace-empty"><Code2 size={24} /><h3>No projects found</h3><p>Try another search or publish a project.</p></div>}
     <div className="workspace-card-grid">{filteredProjects.map((project) => <ProjectCard key={project.id} project={project} user={user} onRate={(value) => rate(project.id, value)} onEdit={(data) => updateProject(project.id, data)} onError={setError} onNotice={setNotice} />)}</div>
   </section>;
@@ -556,7 +568,7 @@ export function ProjectIdeasView({ query, user }: { query: string; user: KuiUser
       </div>
       <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button">Share idea</button></div>
     </form>}
-    <div className="domain-list-controls"><div className="domain-search"><Search size={16} /><input aria-label="Search project ideas" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ideas, problems or skills…" />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch('')}><X size={14} /></button>}</div><span className="domain-result-count">{filteredIdeas.length} ideas</span></div>
+    <div className="domain-list-controls"><label className="domain-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ideas, problems or skills…" /></label><span className="domain-result-count">{filteredIdeas.length} ideas</span></div>
     {!filteredIdeas.length && <div className="workspace-empty"><Lightbulb size={24} /><h3>{search.trim() || query.trim() ? 'No project ideas found' : 'No project ideas yet'}</h3><p>Share an idea or try another search.</p></div>}
     <div className="workspace-card-grid">{filteredIdeas.map((idea) => <IdeaCard key={idea.id} idea={idea} user={user} onRequest={request} onDecision={decide} onError={setError} />)}</div>
   </section>;
