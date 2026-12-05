@@ -5,8 +5,8 @@ import { authApi, type AuthResponse, type KuiUser } from '../api/endpoints';
 interface AuthContextValue {
   user: KuiUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (data: { name: string; first_name: string; second_name: string; email: string; password: string; department: string }) => Promise<void>;
+  login: (registrationNumber: string, password: string) => Promise<void>;
+  register: (data: { name: string; first_name: string; second_name: string; registration_number: string; email: string; password: string; department: string }) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -60,14 +60,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(returnedUser || await authApi.me());
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    await finishAuthentication(await authApi.login(email, password));
+  const login = useCallback(async (registrationNumber: string, password: string) => {
+    await finishAuthentication(await authApi.login(registrationNumber, password));
   }, [finishAuthentication]);
 
   const register = useCallback(async (data: {
     name: string;
     first_name: string;
     second_name: string;
+    registration_number: string;
     email: string;
     password: string;
     department: string;
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await finishAuthentication(response);
       return;
     }
-    await login(data.email, data.password);
+    await login(data.registration_number, data.password);
   }, [finishAuthentication, login]);
 
   const logout = useCallback(() => {

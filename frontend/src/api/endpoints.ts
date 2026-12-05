@@ -94,12 +94,13 @@ export interface ApiCollection {
 }
 
 export const authApi = {
-  login: (email: string, password: string) =>
-    apiPost<AuthResponse>('/auth/login/', { email, password }),
+  login: (registrationNumber: string, password: string) =>
+    apiPost<AuthResponse>('/auth/login/', { registration_number: registrationNumber, password }),
   register: (data: {
     name: string;
     first_name: string;
     second_name: string;
+    registration_number: string;
     email: string;
     password: string;
     department: string;

@@ -1,4 +1,6 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
+const API_BASE_URL = import.meta.env.DEV
+  ? '/api/v1'
+  : import.meta.env.VITE_API_BASE_URL;
 const ACCESS_TOKEN_KEY = 'kui_access_token';
 const REFRESH_TOKEN_KEY = 'kui_refresh_token';
 

@@ -6,7 +6,7 @@ Responsive React + TypeScript + Vite frontend for the Kibabii University Informa
 
 1. Use Node.js 20 or newer.
 2. Install packages: `npm install`
-3. Copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL` to the backend API root (for example `http://localhost:8000/api/v1`).
+3. Set `VITE_API_BASE_URL` in the workspace-root `.env` file to the backend API root. Vite loads that file from the parent directory and proxies local development API calls through the configured endpoint. In production, configure the backend to allow the deployed frontend origin via CORS.
 4. Start Vite: `npm run dev`
 5. Verify the production build: `npm run build`
 
@@ -37,6 +37,8 @@ All API paths are centralized in `src/api/endpoints.ts`; the fetch/JWT implement
 - `POST /contact/`
 
 Authentication supports `{access, refresh, user}` (also `access_token` / `refresh_token`). Paginated list endpoints may return either an array or `{results, count, next}`. If the existing backend uses different paths, field names, or response wrappers, adjust the frontend adapter to match its published API contract; no backend routes or data models are added here.
+
+The auth form submits `registration_number` and `password` to `/auth/login/`. Registration submits `registration_number` alongside the existing name, university email, password, and department fields. Registration numbers use `XXX/sequence/YY` (for example `EDS/776J/25`); the sequence is alphanumeric, the year is two digits, and registration checks that `XXX` matches the first three letters of the selected department name. At registration, the complete email must match the registration number with slashes removed plus `@student.kibu.ac.ke`, case-insensitively (for example `EDS/776J/25` matches `EDS776J25@STUDENT.KIBU.AC.KE`). The backend must support these registration-number fields and enforce the same rules; password reset and email verification continue to use university email.
 
 Password reset is confirmed through a single-use token sent to the user's university email. Configure the reset email link to open `/reset-password?token=…`; the user chooses and confirms a new password there, and the frontend submits `{token, password}` to `/auth/password/reset/confirm/`. The request page only confirms that instructions were sent and never resets an account from an email address alone.
 
