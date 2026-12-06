@@ -37,6 +37,7 @@ return [
 
     'kui_payment' => [
         'provider' => env('KUI_PAYMENT_PROVIDER', 'unconfigured'),
+        'webhook_token_secret' => env('KUI_WEBHOOK_TOKEN_SECRET'),
     ],
 
     

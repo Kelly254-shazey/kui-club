@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1\Academic;
 use App\Http\Controllers\Controller;
 use App\Services\Academic\DepartmentService;
 use App\Http\Requests\Academic\UpdateDepartmentStatusRequest;
+use App\Http\Requests\Admin\StoreDepartmentRequest;
+use App\Http\Requests\Admin\UpdateDepartmentRequest;
 
 use Illuminate\Http\JsonResponse;
 
@@ -43,9 +45,8 @@ class DepartmentController extends Controller
     }
 
 
-    /**
-     * Activate or deactivate a department.
-     */
+
+    //Activate or deactivate a department.
     public function updateStatus(
         UpdateDepartmentStatusRequest $request,
         int $departmentId,
@@ -80,5 +81,42 @@ class DepartmentController extends Controller
             ],
         ], 200);
     }
+
+
+    //Create a department.
+    public function store(
+        StoreDepartmentRequest $request,
+        DepartmentService $departmentService
+    ) {
+        $department = $departmentService->create(
+            $request->validated()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Department created successfully.',
+            'data' => $department,
+        ], 201);
+    }
+
+    
+    //Update an existing department.
+    public function update(
+        UpdateDepartmentRequest $request,
+        DepartmentService $departmentService,
+        int $departmentId
+    ) {
+        $department = $departmentService->update(
+            $departmentId,
+            $request->validated()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Department updated successfully.',
+            'data' => $department,
+        ], 200);
+    }
+
 
 }

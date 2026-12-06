@@ -2,43 +2,51 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
-class UpdateFeatureFlagRequest extends FormRequest
+class UpdateDepartmentRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    
+     //Authorization is handled by route middleware.
+   
     public function authorize(): bool
     {
-        return (bool) $this->user()?->hasPermission('settings.manage');
+        return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'department_code' => strtoupper(
+                trim((string) $this->input('department_code', ''))
+            ),
+            'department_name' => trim(
+                (string) $this->input('department_name', '')
+            ),
+        ]);
+    }
+
     public function rules(): array
     {
-        return [
-            'is_enabled' => ['sometimes', 'boolean'],
-            'rollout_percent' => ['sometimes', 'integer', 'between:0,100'],
-        ];
-    }
+        $departmentId = $this->route('departmentId');
 
-    public function after(): array
-    {
         return [
-            function (Validator $validator): void {
-                if (! $this->has('is_enabled') && ! $this->has('rollout_percent')) {
-                    $validator->errors()->add(
-                        'feature',
-                        'Provide is_enabled or rollout_percent.'
-                    );
-                }
-            },
+            'department_code' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('departments', 'department_code')
+                    ->ignore($departmentId, 'department_id'),
+            ],
+
+            'department_name' => [
+                'required',
+                'string',
+                'max:150',
+                Rule::unique('departments', 'department_name')
+                    ->ignore($departmentId, 'department_id'),
+            ],
         ];
     }
 }

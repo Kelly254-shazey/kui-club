@@ -45,7 +45,7 @@ class MembershipService
             'services.kui_payment.provider',
             'unconfigured'
         );
-
+        
         // Step 1: Create the pending payment through the stored procedure.
         $result = DB::select(
             'CALL sp_create_membership_checkout(?, ?, ?, ?)',

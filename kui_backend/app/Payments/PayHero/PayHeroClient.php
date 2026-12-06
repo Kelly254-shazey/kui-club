@@ -88,9 +88,9 @@ class PayHeroClient
             'customer_name' => $customerName,
             'callback_url' => $callbackUrl,
         ]);
-
+        
         $response->throw();
-
+        
         $data = $response->json();
 
         if (!is_array($data)) {

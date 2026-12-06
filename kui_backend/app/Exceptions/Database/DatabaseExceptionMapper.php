@@ -3,6 +3,7 @@
 namespace App\Exceptions\Database;
 
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Log;
 
 class DatabaseExceptionMapper
 {
@@ -66,7 +67,11 @@ class DatabaseExceptionMapper
         ) {
             return new DatabaseErrorResponse(500, 'The requested operation could not be completed.', 'DATABASE_SCHEMA_ERROR');
         }
-
+        Log::error('Membership checkout database error.', [
+            'message' => $exception->getMessage(),
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+        ]);
         return new DatabaseErrorResponse(500, 'The requested operation could not be completed.', 'DATABASE_ERROR');
     }
 

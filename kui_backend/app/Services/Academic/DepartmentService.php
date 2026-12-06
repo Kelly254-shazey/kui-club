@@ -69,4 +69,51 @@ class DepartmentService
 
         return true;
     }
+
+
+
+    // Create a new department.
+    public function create(array $validated): array
+    {
+        $departmentId = DB::table('departments')->insertGetId([
+            'department_code' => $validated['department_code'],
+            'department_name' => $validated['department_name'],
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ], 'department_id');
+
+        return (array) DB::table('departments')
+            ->where('department_id', $departmentId)
+            ->first();
+    }
+
+    /**
+     * Update an existing department.
+     */
+    public function update(
+        int $departmentId,
+        array $validated
+    ): array {
+        $department = DB::table('departments')
+            ->where('department_id', $departmentId)
+            ->first();
+
+        if (! $department) {
+            abort(404, 'Department not found.');
+        }
+
+        DB::table('departments')
+            ->where('department_id', $departmentId)
+            ->update([
+                'department_code' => $validated['department_code'],
+                'department_name' => $validated['department_name'],
+                'updated_at' => now(),
+            ]);
+
+        return (array) DB::table('departments')
+            ->where('department_id', $departmentId)
+            ->first();
+    }
+
 }

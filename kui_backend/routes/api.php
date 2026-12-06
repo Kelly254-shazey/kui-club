@@ -234,7 +234,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/checkout', [MembershipController::class, 'initiateCheckout']);
             
         });
-        Route::post('/payments/webhook',[MembershipPaymentWebhookController::class, 'handle']
+        Route::post('/payments',[MembershipPaymentWebhookController::class, 'handle']
                 )->middleware('throttle:10,1')
                 ->name('membership.payments.webhook');
         Route::get('/plans', [MembershipController::class, 'plans']);
@@ -249,6 +249,18 @@ Route::prefix('v1')->group(function () {
             });
             
             Route::middleware('permission:settings.manage')->group(function () {
+
+                 // Create a department.
+                Route::post(
+                    '/departments',
+                    [DepartmentController::class, 'store']
+                );
+                // Update a department.
+                Route::put(
+                    '/departments/{departmentId}',
+                    [DepartmentController::class, 'update']
+                )->whereNumber('departmentId');
+
                 Route::get('/settings', [AdminSettingsController::class, 'index']);
                 Route::get('/settings/{key}', [AdminSettingsController::class, 'show'])
                     ->where('key', '[A-Za-z0-9_.-]+');
