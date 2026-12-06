@@ -107,10 +107,6 @@ function HomePage() {
             <span><CheckCircle2 size={15} />Find your community</span>
           </div>
         </div>
-        <div className="reference-hero-photo">
-          <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=85" alt="University students collaborating" />
-          <div className="hero-photo-note"><span><GraduationCap size={18} /></span><b>Learn from others.</b><small>Build together with purpose.</small></div>
-        </div>
       </section>
       <section className="reference-strip" aria-label="Club focus areas">
         <p>More than a club. A place to grow.</p>
