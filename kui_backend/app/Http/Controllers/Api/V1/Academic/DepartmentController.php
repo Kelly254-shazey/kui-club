@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Academic;
 
 use App\Http\Controllers\Controller;
 use App\Services\Academic\DepartmentService;
+use App\Http\Requests\Academic\UpdateDepartmentStatusRequest;
+
 use Illuminate\Http\JsonResponse;
 
 class DepartmentController extends Controller
@@ -22,4 +24,61 @@ class DepartmentController extends Controller
             'data' => $departments,
         ], 200);
     }
+
+
+    /*
+    Retrieve all departments for administrative management.
+    Unlike the public index endpoint, this includes inactive departments.
+    */
+    public function adminIndex(
+        DepartmentService $departmentService
+    ): JsonResponse {
+        $departments = $departmentService->getAllDepartments();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Departments retrieved successfully.',
+            'data' => $departments,
+        ], 200);
+    }
+
+
+    /**
+     * Activate or deactivate a department.
+     */
+    public function updateStatus(
+        UpdateDepartmentStatusRequest $request,
+        int $departmentId,
+        DepartmentService $departmentService
+    ): JsonResponse {
+        // Retrieve the validated activation status.
+        $isActive = $request->validated()['is_active'];
+
+        // Update the department status.
+        $updated = $departmentService->updateDepartmentStatus(
+            $departmentId,
+            $isActive
+        );
+
+        // Return a 404 response when the department does not exist.
+        if (!$updated) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Department not found.',
+                'data' => null,
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $isActive
+                ? 'Department activated successfully.'
+                : 'Department deactivated successfully.',
+            'data' => [
+                'department_id' => $departmentId,
+                'is_active' => $isActive,
+            ],
+        ], 200);
+    }
+
 }

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Membership\PayHero;
+namespace App\Payments\PayHero;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;

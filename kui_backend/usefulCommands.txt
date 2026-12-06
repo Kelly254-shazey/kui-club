@@ -1,0 +1,2 @@
+Get-Content .\storage\logs\laravel.log -Tail 50 -Wait
+

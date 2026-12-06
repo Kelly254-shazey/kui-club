@@ -2,6 +2,7 @@
 
 namespace App\Payments;
 
+use App\Payments\PayHero\PayHeroPaymentProvider;
 use RuntimeException;
 
 class PaymentProviderManager

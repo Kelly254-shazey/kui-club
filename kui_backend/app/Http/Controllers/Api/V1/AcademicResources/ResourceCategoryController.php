@@ -23,8 +23,9 @@ class ResourceCategoryController extends Controller
             ]);
 
         return response()->json([
+            'success' => true,
             'message' => 'Resource categories retrieved successfully.',
             'data' => $categories,
-        ]);
+        ],200);
     }
 }

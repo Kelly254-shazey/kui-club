@@ -62,6 +62,7 @@ class MembershipService
                 'Checkout procedure returned no result.'
             );
         }
+        
 
         $paymentTransactionId =
             $result[0]->payment_transaction_id;

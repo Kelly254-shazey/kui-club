@@ -1,8 +1,9 @@
 <?php
 
-namespace App\Payments;
+namespace App\Payments\PayHero;
 
-use App\Services\Membership\PayHero\PayHeroClient;
+use App\Payments\PayHero\PayHeroClient;
+use App\Payments\PaymentProviderInterface;
 use RuntimeException;
 
 class PayHeroPaymentProvider implements PaymentProviderInterface

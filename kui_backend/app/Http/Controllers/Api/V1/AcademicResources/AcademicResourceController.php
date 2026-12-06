@@ -155,6 +155,7 @@ class AcademicResourceController extends Controller
             ],
         ]);
     }
+    
 
     public function store(StoreAcademicResourceRequest $request): JsonResponse
     {

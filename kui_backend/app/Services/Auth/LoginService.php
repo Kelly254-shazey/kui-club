@@ -15,10 +15,13 @@ class LoginService
         ?string $userAgent
     ): array {
         // Normalize the registration number.
-        $registrationNo = trim($validated['registration_no']);
+        //$registrationNo = trim($validated['registration_no']);
+        //$email = trim($validated['email']);
+
+        $identifier = trim($validated['identifier']);
 
         // Find the student account.
-        $user = User::where('registration_no', $registrationNo)->first();
+        $user = User::where('registration_no', $identifier)->orWhere('email', $identifier)->first();
 
         // Reject invalid credentials.
         if (

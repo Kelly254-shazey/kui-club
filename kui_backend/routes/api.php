@@ -32,6 +32,9 @@ use App\Http\Controllers\Api\V1\Users\ProfileController;
 use App\Http\Controllers\Api\V1\Academic\DepartmentController;
 use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Api\StatusController;
+use App\Http\Controllers\Api\V1\Notifications\NotificationController;
+use App\Http\Controllers\Api\V1\Academic\EmailDomainPolicyController;
+use App\Http\Controllers\Api\V1\Admin\TrustedContributorController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -48,6 +51,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
         Route::middleware('throttle:5,1')->group(function () {
             Route::post('/register', [RegisterController::class, 'store']);
+            Route::post('/register/contributor', [RegisterController::class,'storeContributor',]);
             Route::post('/verify-email', [VerifyEmailController::class, 'store']);
             Route::post('/login', [LoginController::class, 'store']);
             Route::post('/forgot-password', [ForgotPasswordController::class, 'store']);
@@ -238,9 +242,12 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('admin')->group(function () {
         Route::middleware('auth:sanctum')->group(function () {
-            Route::get('/dashboard', [AdminDashboardController::class, 'index'])
-                ->middleware('permission:users.manage');
-
+            Route::middleware('permission:users.manage')->group( function (){
+                Route::get('/dashboard', [AdminDashboardController::class, 'index']);
+                Route::post('/trusted-contributors/approve',[TrustedContributorController::class, 'approve']);
+                Route::get('/trusted-contributors/pending',[TrustedContributorController::class, 'pending']);
+            });
+            
             Route::middleware('permission:settings.manage')->group(function () {
                 Route::get('/settings', [AdminSettingsController::class, 'index']);
                 Route::get('/settings/{key}', [AdminSettingsController::class, 'show'])
@@ -253,6 +260,29 @@ Route::prefix('v1')->group(function () {
                     ->where('key', '[A-Za-z0-9_.-]+');
                 Route::put('/feature-flags/{key}', [FeatureFlagController::class, 'update'])
                     ->where('key', '[A-Za-z0-9_.-]+');
+
+                // Department management
+                Route::get('/departments', [DepartmentController::class, 'adminIndex'])
+                    ->name('departments.admin.index');
+                    // Activate or deactivate a department.
+                Route::patch(
+                    '/departments/{departmentId}/status',
+                    [DepartmentController::class, 'updateStatus']
+                )
+                    ->whereNumber('departmentId')
+                    ->name('departments.status.update');
+
+                // Email domain policy management
+                Route::get(
+                    '/email-domain-policies',
+                    [EmailDomainPolicyController::class, 'index']
+                )->name('email-domain-policies.index');
+
+                Route::post(
+                    '/email-domain-policies',
+                    [EmailDomainPolicyController::class, 'store']
+                )->name('email-domain-policies.store');
+
             });
         });
 
@@ -274,4 +304,15 @@ Route::prefix('v1')->group(function () {
 
     Route::get('/departments', [DepartmentController::class, 'index'])
         ->name('departments.index');
+    
+        // Notifications
+    Route::prefix('notifications')
+        ->middleware('auth:sanctum')
+        ->group(function () {
+
+            Route::get('/', [NotificationController::class, 'index']);
+            Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
+            Route::get('/preferences', [NotificationController::class, 'preferences']);
+            Route::put('/preferences',[NotificationController::class, 'updatePreferences']);
+        });
 });

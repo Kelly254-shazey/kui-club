@@ -48,6 +48,11 @@ class RegisterRequest extends FormRequest
                 'integer',
                 Rule::exists('departments', 'department_id'),
             ],
+            'display_name' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
         ];
     }
 
