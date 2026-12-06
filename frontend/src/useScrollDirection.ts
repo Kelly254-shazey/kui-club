@@ -11,7 +11,6 @@ export function useScrollDirection(enabled = true) {
 
     let previousY = window.scrollY;
     let latestY = previousY;
-    let previousDirection = 0;
     let accumulatedDistance = 0;
     let frame = 0;
 
@@ -22,22 +21,15 @@ export function useScrollDirection(enabled = true) {
       previousY = currentY;
 
       if (currentY <= 80) {
-        previousDirection = 0;
         accumulatedDistance = 0;
         setHidden(false);
         return;
       }
 
-      const direction = Math.sign(distance);
-      if (direction === 0) return;
-      if (direction !== previousDirection) {
-        previousDirection = direction;
-        accumulatedDistance = 0;
-      }
-
+      if (distance === 0) return;
       accumulatedDistance += Math.abs(distance);
       if (accumulatedDistance >= 8) {
-        setHidden(direction > 0);
+        setHidden(true);
         accumulatedDistance = 0;
       }
     };
