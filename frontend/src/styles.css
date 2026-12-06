@@ -1554,3 +1554,14 @@ html,body,#root{background:#f7fbf9;color:#102d32}
   background-position:center!important;
   background-size:cover!important;
 }
+
+body{
+  background-image:linear-gradient(rgba(247,248,248,.78),rgba(247,248,248,.78)),url("/assets/club-community-background.jpeg");
+  background-position:center;
+  background-size:cover;
+  background-attachment:fixed;
+}
+
+:root{background:transparent}
+html,body,#root{background-color:transparent!important}
+.app,.authpage,.public-site,.workspace{background-color:transparent!important}
