@@ -107,7 +107,7 @@ function AuthRoute({ mode }: { mode: 'login' | 'register' | 'verify' | 'reset' }
   const requestedPath = routeState?.from?.pathname;
   const registerEventId = typeof routeState?.registerEventId === 'string' ? routeState.registerEventId : '';
   const destination = typeof requestedPath === 'string' && /^\/app(?:\/|$)/.test(requestedPath) ? requestedPath : '/app';
-  return <Auth key={location.pathname} initialMode={mode} initialSuccess={routeState?.passwordResetComplete === true ? 'Password reset complete. Sign in with your new password.' : ''} pendingEventRegistration={Boolean(registerEventId)} onAuthenticated={() => {
+  return <Auth key={location.pathname} initialMode={mode} initialSuccess={routeState?.passwordResetComplete === true ? 'Password successfully updated. Sign in with your new password.' : ''} pendingEventRegistration={Boolean(registerEventId)} onAuthenticated={() => {
     if (registerEventId) {
       registerClubEvent(registerEventId);
       navigate('/events', { replace: true });
