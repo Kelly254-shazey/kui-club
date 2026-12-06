@@ -1658,3 +1658,17 @@ html,body,#root{background-color:transparent!important}
 }
 @media(max-width:800px){.authformwrap{background:transparent!important}}
 
+.authform label>input,.authform label>select,.authform .passwordinput input{
+  border:1px solid #cfe3dc!important;
+  border-radius:11px!important;
+  background:#f8faff!important;
+  color:var(--kui-navy)!important;
+  transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;
+}
+.authform label>input:focus,.authform label>select:focus,.authform .passwordinput input:focus{
+  border:2px solid #12d6a0!important;
+  background:#e9efff!important;
+  box-shadow:0 0 0 3px rgba(18,214,160,.22)!important;
+  outline:none!important;
+}
+
