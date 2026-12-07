@@ -2,50 +2,31 @@
 
 namespace App\Http\Requests\Admin;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
-class UpdateDepartmentRequest extends FormRequest
+class UpdateFeatureFlagRequest extends FormRequest
 {
-    
-     //Authorization is handled by route middleware.
-   
     public function authorize(): bool
     {
         return true;
     }
 
-    protected function prepareForValidation(): void
-    {
-        $this->merge([
-            'department_code' => strtoupper(
-                trim((string) $this->input('department_code', ''))
-            ),
-            'department_name' => trim(
-                (string) $this->input('department_name', '')
-            ),
-        ]);
-    }
-
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
     public function rules(): array
     {
-        $departmentId = $this->route('departmentId');
-
         return [
-            'department_code' => [
-                'required',
-                'string',
-                'max:30',
-                Rule::unique('departments', 'department_code')
-                    ->ignore($departmentId, 'department_id'),
+            'is_enabled' => [
+                'required_without:rollout_percent',
+                'boolean',
             ],
-
-            'department_name' => [
-                'required',
-                'string',
-                'max:150',
-                Rule::unique('departments', 'department_name')
-                    ->ignore($departmentId, 'department_id'),
+            'rollout_percent' => [
+                'required_without:is_enabled',
+                'integer',
+                'min:0',
+                'max:100',
             ],
         ];
     }

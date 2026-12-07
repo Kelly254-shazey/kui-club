@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Moderation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Moderation\ModerationQueueRequest;
 use App\Services\Moderation\ModerationQueueService;
+use App\Support\ApiResponse;
 
 class ModerationQueueController extends Controller
 {
@@ -21,25 +22,17 @@ class ModerationQueueController extends Controller
             $validated['per_page'] ?? 15
         );
 
-        return response()->json([
-            'message' => 'Moderation queue retrieved successfully.',
-            'data' => $reports,
-        ]);
+        return ApiResponse::paginatedPaginator($reports, 'Moderation queue retrieved successfully.');
     }
 
     public function show(int $reportId)
     {
         $report = $this->queueService->getReport($reportId);
 
-        if (!$report) {
-            return response()->json([
-                'message' => 'Open moderation report not found.',
-            ], 404);
+        if (! $report) {
+            return ApiResponse::error('Open moderation report not found.', 404);
         }
 
-        return response()->json([
-            'message' => 'Moderation report retrieved successfully.',
-            'data' => $report,
-        ]);
+        return ApiResponse::success($report, 'Moderation report retrieved successfully.');
     }
 }

@@ -56,7 +56,13 @@ it('returns 409 for duplicate entries', function (): void {
         ->map(mysqlQueryException('23000', 1062, 'Duplicate entry'));
 
     expect($response->status)->toBe(409)
-        ->and($response->errorCode)->toBe('DUPLICATE_RECORD');
+        ->and($response->errorCode)->toBe('DUPLICATE_RECORD')
+        ->and($response->toArray())->toBe([
+            'success' => false,
+            'message' => 'A record with the submitted value already exists.',
+            'data' => null,
+            'errors' => ['code' => 'DUPLICATE_RECORD'],
+        ]);
 });
 
 it('returns 409 for foreign key restrictions', function (): void {

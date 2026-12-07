@@ -3,28 +3,25 @@
 namespace App\Http\Controllers\Api\V1\Projects;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-
-
 use App\Http\Requests\Projects\StoreProjectCommentRequest;
 use App\Http\Requests\Projects\UpdateProjectCommentRequest;
-
 use App\Models\Project;
 use App\Services\Projects\ProjectCommentService;
-
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ProjectCommentController extends Controller
 {
-    //get project comments
+    // get project comments
     public function index(
         int $projectId,
         ProjectCommentService $service
     ): JsonResponse {
         $comments = $service->getProjectComments($projectId);
 
-        return response()->json([
-            'data' => $comments->map(function ($comment) {
+        return ApiResponse::success(
+            $comments->map(function ($comment) {
                 return [
                     'comment_id' => $comment->content_id,
                     'body' => $comment->contentItem?->deleted_at
@@ -45,7 +42,8 @@ class ProjectCommentController extends Controller
                     }),
                 ];
             }),
-        ]);
+            'Project comments retrieved successfully.',
+        );
     }
 
     public function store(
@@ -63,23 +61,24 @@ class ProjectCommentController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Comment added successfully.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'comment_id' => $comment->content_id,
                 'project_id' => $comment->project_id,
                 'parent_comment_id' => $comment->parent_comment_id,
                 'body' => $comment->body,
                 'created_at' => $comment->contentItem?->created_at?->toISOString(),
             ],
-        ], 201);
+            'Comment added successfully.',
+            201,
+        );
     }
 
     public function update(
-    UpdateProjectCommentRequest $request,
-    int $projectId,
-    int $commentId,
-    ProjectCommentService $service
+        UpdateProjectCommentRequest $request,
+        int $projectId,
+        int $commentId,
+        ProjectCommentService $service
     ): JsonResponse {
         $comment = $service->update(
             $request->user(),
@@ -88,21 +87,21 @@ class ProjectCommentController extends Controller
             $request->validated()['body']
         );
 
-        return response()->json([
-            'message' => 'Comment updated successfully.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'comment_id' => $comment->content_id,
                 'body' => $comment->body,
                 'edited_at' => $comment->edited_at,
             ],
-        ]);
+            'Comment updated successfully.',
+        );
     }
 
     public function destroy(
-    Request $request,
-    int $projectId,
-    int $commentId,
-    ProjectCommentService $service
+        Request $request,
+        int $projectId,
+        int $commentId,
+        ProjectCommentService $service
     ): JsonResponse {
         $service->delete(
             $request->user(),
@@ -110,8 +109,6 @@ class ProjectCommentController extends Controller
             $commentId
         );
 
-        return response()->json([
-            'message' => 'Comment deleted successfully.',
-        ]);
+        return ApiResponse::success(null, 'Comment deleted successfully.');
     }
 }

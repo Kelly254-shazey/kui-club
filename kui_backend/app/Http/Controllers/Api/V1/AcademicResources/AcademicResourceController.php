@@ -8,6 +8,7 @@ use App\Http\Requests\AcademicResources\StoreAcademicResourceRequest;
 use App\Http\Requests\AcademicResources\UpdateAcademicResourceRequest;
 use App\Models\AcademicResource;
 use App\Services\AcademicResources\AcademicResourceService;
+use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 
@@ -72,10 +73,10 @@ class AcademicResourceController extends Controller
             ->orderByDesc('content_id')
             ->paginate($filters['per_page'] ?? 15);
 
-        return response()->json([
-            'message' => 'Academic resources retrieved successfully.',
-            'data' => $resources,
-        ]);
+        return ApiResponse::paginatedPaginator(
+            $resources,
+            'Academic resources retrieved successfully.',
+        );
     }
 
     public function show(int $contentId): JsonResponse
@@ -136,9 +137,8 @@ class AcademicResourceController extends Controller
                 ];
             });
 
-        return response()->json([
-            'message' => 'Academic resource retrieved successfully.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'content_id' => $resource->content_id,
                 'title' => $resource->title,
                 'description' => $resource->description,
@@ -153,9 +153,9 @@ class AcademicResourceController extends Controller
 
                 'versions' => $versions,
             ],
-        ]);
+            'Academic resource retrieved successfully.',
+        );
     }
-    
 
     public function store(StoreAcademicResourceRequest $request): JsonResponse
     {
@@ -166,11 +166,14 @@ class AcademicResourceController extends Controller
             $request->ip()
         );
 
-        return response()->json([
-            'message' => 'Academic resource created successfully.',
-            'publication_status' => $result['publication_status'],
-            'data' => $result['resource'],
-        ], 201);
+        return ApiResponse::success(
+            [
+                'publication_status' => $result['publication_status'],
+                'resource' => $result['resource'],
+            ],
+            'Academic resource created successfully.',
+            201,
+        );
     }
 
     public function update(UpdateAcademicResourceRequest $request, int $contentId)
@@ -183,10 +186,7 @@ class AcademicResourceController extends Controller
             $request->ip()
         );
 
-        return response()->json([
-            'message' => 'Academic resource updated successfully.',
-            'data' => $resource,
-        ]);
+        return ApiResponse::success($resource, 'Academic resource updated successfully.');
     }
 
     public function destroy(int $contentId)
@@ -197,10 +197,7 @@ class AcademicResourceController extends Controller
             request()->ip()
         );
 
-        return response()->json([
-            'message' => 'Academic resource deleted successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Academic resource deleted successfully.');
     }
 
     public function download(int $contentId, int $attachmentId)
@@ -211,12 +208,12 @@ class AcademicResourceController extends Controller
         );
 
         if (isset($result['download_url'])) {
-            return response()->json([
-                'message' => 'Academic resource download link generated successfully.',
-                'data' => [
+            return ApiResponse::success(
+                [
                     'download_url' => $result['download_url'],
                 ],
-            ]);
+                'Academic resource download link generated successfully.',
+            );
         }
 
         $attachment = $result['attachment'];

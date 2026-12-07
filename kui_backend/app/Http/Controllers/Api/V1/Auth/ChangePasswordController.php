@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
 
@@ -20,25 +21,27 @@ class ChangePasswordController extends Controller
         $isSamePassword = $validated['current_password'] === $validated['password'];
 
         if ($isSamePassword) {
-            return response()->json([
-                'message' => 'The new password cannot be the same as the current password.',
-                'errors' => [
+            return ApiResponse::error(
+                'The new password cannot be the same as the current password.',
+                422,
+                [
                     'password' => [
                         'The new password cannot be the same as the current password.',
                     ],
                 ],
-            ], 422);
+            );
         }
 
         if (! $isValidCurrentPassword) {
-            return response()->json([
-                'message' => 'The current password is incorrect.',
-                'errors' => [
+            return ApiResponse::error(
+                'The current password is incorrect.',
+                422,
+                [
                     'current_password' => [
                         'The current password is incorrect.',
                     ],
                 ],
-            ], 422);
+            );
         }
 
         // Hash and save the new password.
@@ -48,10 +51,9 @@ class ChangePasswordController extends Controller
         // Revoke all existing Sanctum tokens.
         $user->tokens()->delete();
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Password changed successfully. Please log in again.',
-            'data' => null
-        ], 200);
+        return ApiResponse::success(
+            null,
+            'Password changed successfully. Please log in again.',
+        );
     }
 }

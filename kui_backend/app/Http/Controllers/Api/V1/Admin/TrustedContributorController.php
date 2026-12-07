@@ -5,14 +5,15 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ApproveTrustedContributorRequest;
 use App\Services\Auth\TrustedContributorApprovalService;
+use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class TrustedContributorController extends Controller
 {
-    
-    //Approve a trusted contributor registration.
+    // Approve a trusted contributor registration.
     public function approve(
         ApproveTrustedContributorRequest $request,
         TrustedContributorApprovalService $approvalService
@@ -39,25 +40,23 @@ class TrustedContributorController extends Controller
         } catch (ValidationException $e) {
             // Preserve validation errors.
             throw $e;
-        }catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+        } catch (HttpExceptionInterface $e) {
             throw $e;
-        }catch (Throwable $e) {
+        } catch (Throwable $e) {
             // Log unexpected errors without exposing internal details.
             Log::error('Trusted contributor approval failed.', [
                 'exception' => get_class($e),
                 'message' => $e->getMessage(),
             ]);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Unable to approve trusted contributor. Please try again.',
-                'data' => null,
-            ], 500);
+            return ApiResponse::error(
+                'Unable to approve trusted contributor. Please try again.',
+                500
+            );
         }
     }
 
-    
-    //Display trusted contributors awaiting approval.
+    // Display trusted contributors awaiting approval.
     public function pending(
         TrustedContributorApprovalService $approvalService
     ) {

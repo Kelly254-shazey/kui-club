@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Api\V1\Academic;
 
 use App\Http\Controllers\Controller;
-use App\Services\Academic\DepartmentService;
 use App\Http\Requests\Academic\UpdateDepartmentStatusRequest;
 use App\Http\Requests\Admin\StoreDepartmentRequest;
 use App\Http\Requests\Admin\UpdateDepartmentRequest;
-
+use App\Services\Academic\DepartmentService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 
 class DepartmentController extends Controller
@@ -27,7 +27,6 @@ class DepartmentController extends Controller
         ], 200);
     }
 
-
     /*
     Retrieve all departments for administrative management.
     Unlike the public index endpoint, this includes inactive departments.
@@ -44,9 +43,7 @@ class DepartmentController extends Controller
         ], 200);
     }
 
-
-
-    //Activate or deactivate a department.
+    // Activate or deactivate a department.
     public function updateStatus(
         UpdateDepartmentStatusRequest $request,
         int $departmentId,
@@ -62,12 +59,8 @@ class DepartmentController extends Controller
         );
 
         // Return a 404 response when the department does not exist.
-        if (!$updated) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Department not found.',
-                'data' => null,
-            ], 404);
+        if (! $updated) {
+            return ApiResponse::error('Department not found.', 404);
         }
 
         return response()->json([
@@ -82,8 +75,7 @@ class DepartmentController extends Controller
         ], 200);
     }
 
-
-    //Create a department.
+    // Create a department.
     public function store(
         StoreDepartmentRequest $request,
         DepartmentService $departmentService
@@ -99,8 +91,7 @@ class DepartmentController extends Controller
         ], 201);
     }
 
-    
-    //Update an existing department.
+    // Update an existing department.
     public function update(
         UpdateDepartmentRequest $request,
         DepartmentService $departmentService,
@@ -117,6 +108,4 @@ class DepartmentController extends Controller
             'data' => $department,
         ], 200);
     }
-
-
 }

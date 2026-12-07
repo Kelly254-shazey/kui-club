@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Moderation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Moderation\ModerateContentRequest;
 use App\Services\Moderation\ModerationActionService;
+use App\Support\ApiResponse;
 
 class ModerationActionController extends Controller
 {
@@ -19,9 +20,6 @@ class ModerationActionController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Moderation action completed successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Moderation action completed successfully.');
     }
 }

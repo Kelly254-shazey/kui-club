@@ -6,6 +6,7 @@ use App\Exceptions\Auth\EmailVerificationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\VerifyEmailResquest;
 use App\Services\Auth\EmailVerificationService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -25,19 +26,12 @@ class VerifyEmailController extends Controller
             );
         } catch (EmailVerificationException $exception) {
             // Return a client error for invalid or expired tokens.
-            return response()->json([
-                'message' => $exception->getMessage(),
-            ], 422);
+            return ApiResponse::error($exception->getMessage(), 422);
         } catch (RuntimeException $exception) {
             // Return a generic server error without exposing internals.
-            return response()->json([
-                'message' => 'Unable to complete email verification.',
-            ], 500);
+            return ApiResponse::error('Unable to complete email verification.', 500);
         }
 
-        return response()->json([
-            'message' => 'Email verified successfully.',
-            'data' => $verification,
-        ], 200);
+        return ApiResponse::success($verification, 'Email verified successfully.');
     }
 }

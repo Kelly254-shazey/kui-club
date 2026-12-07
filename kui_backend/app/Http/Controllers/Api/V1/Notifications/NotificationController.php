@@ -3,16 +3,16 @@
 namespace App\Http\Controllers\Api\V1\Notifications;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Notifications\NotificationIndexRequest;
-use App\Services\Notifications\NotificationService;
 use App\Http\Requests\Notifications\MarkNotificationReadRequest;
+use App\Http\Requests\Notifications\NotificationIndexRequest;
 use App\Http\Requests\Notifications\UpdateNotificationPreferencesRequest;
+use App\Services\Notifications\NotificationService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
-
 
 class NotificationController extends Controller
 {
-    //Retrieve notifications for the authenticated student.
+    // Retrieve notifications for the authenticated student.
     public function index(
         NotificationIndexRequest $request,
         NotificationService $notificationService
@@ -30,15 +30,17 @@ class NotificationController extends Controller
             $filters
         );
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Notifications retrieved successfully.',
-            'data' => $result,
-        ], 200);
+        return ApiResponse::paginated(
+            [
+                'notifications' => $result['notifications'],
+                'unread_count' => $result['unread_count'],
+            ],
+            $result['pagination'],
+            'Notifications retrieved successfully.'
+        );
     }
 
-    
-    //Mark a notification as read.
+    // Mark a notification as read.
     public function markAsRead(
         int $id,
         MarkNotificationReadRequest $request,
@@ -48,12 +50,8 @@ class NotificationController extends Controller
 
         $updated = $notificationService->markAsRead($id, $userId);
 
-        if (!$updated) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Notification not found or already unavailable.',
-                'data' => null,
-            ], 404);
+        if (! $updated) {
+            return ApiResponse::error('Notification not found or already unavailable.', 404);
         }
 
         return response()->json([
@@ -63,8 +61,7 @@ class NotificationController extends Controller
         ], 200);
     }
 
-   
-  //Mark all unread notifications as read.
+    // Mark all unread notifications as read.
     public function markAllAsRead(
         MarkNotificationReadRequest $request,
         NotificationService $notificationService
@@ -82,9 +79,7 @@ class NotificationController extends Controller
         ], 200);
     }
 
-
-    
-    //Retrieve explicitly configured notification preferences.
+    // Retrieve explicitly configured notification preferences.
     public function preferences(
         NotificationService $notificationService,
         MarkNotificationReadRequest $request
@@ -102,9 +97,8 @@ class NotificationController extends Controller
         ], 200);
     }
 
+    // Create or update the authenticated user's notification preferences.
 
-    //Create or update the authenticated user's notification preferences.
-    
     public function updatePreferences(
         UpdateNotificationPreferencesRequest $request,
         NotificationService $notificationService
@@ -127,5 +121,4 @@ class NotificationController extends Controller
             ],
         ], 200);
     }
-
 }

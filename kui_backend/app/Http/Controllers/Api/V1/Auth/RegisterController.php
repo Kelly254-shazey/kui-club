@@ -3,17 +3,17 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ContributorRegisterRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Services\Auth\RegistrationService;
-use App\Http\Requests\Auth\ContributorRegisterRequest;
-use Illuminate\Validation\ValidationException;
+use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
 class RegisterController extends Controller
 {
-   
     // Handle student registration requests.
     public function store(
         RegisterRequest $request,
@@ -26,23 +26,18 @@ class RegisterController extends Controller
             // Delegate registration logic to the service.
             $registration = $registrationService->register($validated);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Registration successful. Please check your email for verification instructions.',
-                'data' => $registration,
-            ], 201);
+            return ApiResponse::success(
+                $registration,
+                'Registration successful. Please check your email for verification instructions.',
+                201,
+            );
 
         } catch (ValidationException $e) {
             // Preserve Laravel validation errors and return HTTP 422.
             throw $e;
-
         } catch (RuntimeException $e) {
             // Return expected registration or email errors.
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-                'data' => null,
-            ], 500);
+            return ApiResponse::error($e->getMessage(), 500);
 
         } catch (Throwable $e) {
             // Log unexpected errors.
@@ -51,11 +46,7 @@ class RegisterController extends Controller
                 'message' => $e->getMessage(),
             ]);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Registration failed. Please try again.',
-                'data' => null,
-            ], 500);
+            return ApiResponse::error('Registration failed. Please try again.', 500);
         }
     }
 
@@ -75,23 +66,18 @@ class RegisterController extends Controller
             // Delegate contributor registration to the service.
             $registration = $registrationService->registerContributor($validated);
 
-            return response()->json([
-                'success' => true,
-                'message' => 'Registration submitted successfully. Please verify your email. Your account will require administrator approval.',
-                'data' => $registration,
-            ], 201);
+            return ApiResponse::success(
+                $registration,
+                'Registration submitted successfully. Please verify your email. Your account will require administrator approval.',
+                201,
+            );
 
         } catch (ValidationException $e) {
             // Preserve validation errors and return HTTP 422.
             throw $e;
-
         } catch (RuntimeException $e) {
             // Return expected registration or email errors.
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-                'data' => null,
-            ], 500);
+            return ApiResponse::error($e->getMessage(), 500);
 
         } catch (Throwable $e) {
             // Log unexpected errors.
@@ -100,11 +86,7 @@ class RegisterController extends Controller
                 'message' => $e->getMessage(),
             ]);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Registration failed. Please try again.',
-                'data' => null,
-            ], 500);
+            return ApiResponse::error('Registration failed. Please try again.', 500);
         }
     }
 }

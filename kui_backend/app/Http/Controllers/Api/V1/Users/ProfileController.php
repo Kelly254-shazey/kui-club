@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Users;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\ProfileRequest;
 use App\Models\User;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,10 +25,7 @@ class ProfileController extends Controller
                 'department_id',
             ]);
 
-        return response()->json([
-            'message' => 'Users retrieved successfully.',
-            'data' => $users,
-        ], 200);
+        return ApiResponse::success($users, 'Users retrieved successfully.');
     }
 
     public function show(Request $request): JsonResponse
@@ -38,9 +36,8 @@ class ProfileController extends Controller
             'preferences',
         ]);
 
-        return response()->json([
-            'message' => 'User profile retrieved successfully.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'user' => [
                     'user_id' => $user->user_id,
                     'registration_no' => $user->registration_no,
@@ -77,7 +74,8 @@ class ProfileController extends Controller
                     'digest_frequency' => $user->preferences->digest_frequency,
                 ] : null,
             ],
-        ]);
+            'User profile retrieved successfully.',
+        );
     }
 
     public function update(ProfileRequest $request): JsonResponse
@@ -96,9 +94,8 @@ class ProfileController extends Controller
             'last_name' => $validated['last_name'] ?? $user->last_name,
         ]);
 
-        return response()->json([
-            'message' => 'Profile updated successfully.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'firstname' => $user->first_name,
                 'lastname' => $user->last_name,
                 'bio' => $profile->bio,
@@ -109,6 +106,7 @@ class ProfileController extends Controller
                 'portfolio_url' => $profile->portfolio_url,
                 'interests' => $profile->interests,
             ],
-        ], 200);
+            'Profile updated successfully.',
+        );
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Services\Auth\LoginService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 
 class LoginController extends Controller
@@ -23,11 +24,18 @@ class LoginController extends Controller
             $request->ip(),
             $request->userAgent()
         );
-    
-        // Return the service result.
-        return response()->json(
-            $result['body'],
-            $result['status']
+
+        $status = $result['status'];
+        $message = $result['body']['message'] ?? 'The login request could not be completed.';
+
+        if ($status < 200 || $status >= 300) {
+            return ApiResponse::error($message, $status);
+        }
+
+        return ApiResponse::success(
+            $result['body']['data'] ?? null,
+            $message,
+            $status,
         );
     }
 }

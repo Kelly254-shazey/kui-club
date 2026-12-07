@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Discussions;
 
-use App\Services\Discussions\DiscussionService;
-use Illuminate\Http\Request;
-use App\Http\Requests\Discussions\StoreDiscussionThreadRequest;
-use App\Http\Requests\Discussions\StoreDiscussionPostRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Discussions\ModerateDiscussionContentRequest;
-
+use App\Http\Requests\Discussions\StoreDiscussionPostRequest;
+use App\Http\Requests\Discussions\StoreDiscussionThreadRequest;
+use App\Http\Requests\Discussions\UpdateDiscussionPostRequest;
+use App\Services\Discussions\DiscussionService;
+use App\Support\ApiResponse;
+use Illuminate\Http\Request;
 
 class DiscussionController extends Controller
 {
@@ -26,10 +27,7 @@ class DiscussionController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Discussion thread created successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Discussion thread created successfully.', 201);
     }
 
     /**
@@ -37,10 +35,10 @@ class DiscussionController extends Controller
      */
     public function forumThreads()
     {
-        return response()->json([
-            'message' => 'Forum threads retrieved successfully.',
-            'data' => $this->discussionService->getForumThreads(),
-        ]);
+        return ApiResponse::paginatedPaginator(
+            $this->discussionService->getForumThreads(),
+            'Forum threads retrieved successfully.',
+        );
     }
 
     /**
@@ -48,13 +46,13 @@ class DiscussionController extends Controller
      */
     public function groupThreads(Request $request, int $groupId)
     {
-        return response()->json([
-            'message' => 'Group discussions retrieved successfully.',
-            'data' => $this->discussionService->getGroupThreads(
+        return ApiResponse::paginatedPaginator(
+            $this->discussionService->getGroupThreads(
                 $request->user(),
                 $groupId
             ),
-        ]);
+            'Group discussions retrieved successfully.',
+        );
     }
 
     /**
@@ -70,10 +68,7 @@ class DiscussionController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Discussion post created successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Discussion post created successfully.', 201);
     }
 
     /**
@@ -81,17 +76,17 @@ class DiscussionController extends Controller
      */
     public function threadPosts(Request $request, int $threadId)
     {
-        return response()->json([
-            'message' => 'Discussion posts retrieved successfully.',
-            'data' => $this->discussionService->getThreadPosts(
+        return ApiResponse::paginatedPaginator(
+            $this->discussionService->getThreadPosts(
                 $request->user(),
                 $threadId
             ),
-        ]);
+            'Discussion posts retrieved successfully.',
+        );
     }
 
     public function updatePost(
-        \App\Http\Requests\Discussions\UpdateDiscussionPostRequest $request,
+        UpdateDiscussionPostRequest $request,
         int $postId
     ) {
         $result = $this->discussionService->updatePost(
@@ -100,12 +95,8 @@ class DiscussionController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Discussion post updated successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Discussion post updated successfully.');
     }
-
 
     public function moderateContent(
         ModerateDiscussionContentRequest $request,
@@ -117,10 +108,6 @@ class DiscussionController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Discussion content moderated successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Discussion content moderated successfully.');
     }
-
 }

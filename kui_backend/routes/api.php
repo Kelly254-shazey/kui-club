@@ -1,15 +1,20 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Academic\DepartmentController;
+use App\Http\Controllers\Api\V1\Academic\EmailDomainPolicyController;
 use App\Http\Controllers\Api\V1\AcademicResources\AcademicResourceController;
 use App\Http\Controllers\Api\V1\AcademicResources\ResourceCategoryController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminSettingsController;
 use App\Http\Controllers\Api\V1\Admin\FeatureFlagController;
+use App\Http\Controllers\Api\V1\Admin\TrustedContributorController;
+use App\Http\Controllers\Api\V1\Api\StatusController;
 use App\Http\Controllers\Api\V1\Auth\ChangePasswordController;
 use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
+use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\Auth\VerifyEmailController;
 use App\Http\Controllers\Api\V1\Discussions\DiscussionController;
@@ -22,6 +27,7 @@ use App\Http\Controllers\Api\V1\Moderation\ContentReportController;
 use App\Http\Controllers\Api\V1\Moderation\ModerationActionController;
 use App\Http\Controllers\Api\V1\Moderation\ModerationAppealController;
 use App\Http\Controllers\Api\V1\Moderation\ModerationQueueController;
+use App\Http\Controllers\Api\V1\Notifications\NotificationController;
 use App\Http\Controllers\Api\V1\Projects\ProjectCommentController;
 use App\Http\Controllers\Api\V1\Projects\ProjectController;
 use App\Http\Controllers\Api\V1\Projects\ProjectIdeaController;
@@ -29,12 +35,7 @@ use App\Http\Controllers\Api\V1\Projects\ProjectMediaController;
 use App\Http\Controllers\Api\V1\Rbac\RbacController;
 use App\Http\Controllers\Api\V1\Users\PreferenceController;
 use App\Http\Controllers\Api\V1\Users\ProfileController;
-use App\Http\Controllers\Api\V1\Academic\DepartmentController;
-use App\Http\Controllers\Api\V1\Auth\ResendVerificationController;
-use App\Http\Controllers\Api\V1\Api\StatusController;
-use App\Http\Controllers\Api\V1\Notifications\NotificationController;
-use App\Http\Controllers\Api\V1\Academic\EmailDomainPolicyController;
-use App\Http\Controllers\Api\V1\Admin\TrustedContributorController;
+use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -42,7 +43,7 @@ Route::get('/status', [StatusController::class, 'index']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        return ApiResponse::success($request->user(), 'Authenticated user retrieved successfully.');
     });
 });
 
@@ -51,7 +52,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
         Route::middleware('throttle:5,1')->group(function () {
             Route::post('/register', [RegisterController::class, 'store']);
-            Route::post('/register/contributor', [RegisterController::class,'storeContributor',]);
+            Route::post('/register/contributor', [RegisterController::class, 'storeContributor']);
             Route::post('/verify-email', [VerifyEmailController::class, 'store']);
             Route::post('/login', [LoginController::class, 'store']);
             Route::post('/forgot-password', [ForgotPasswordController::class, 'store']);
@@ -66,8 +67,8 @@ Route::prefix('v1')->group(function () {
     });
 
     Route::prefix('users')->middleware('auth:sanctum')->group(function () {
-    Route::get('/', [ProfileController::class, 'index'])
-        ->middleware('permission:users.manage');
+        Route::get('/', [ProfileController::class, 'index'])
+            ->middleware('permission:users.manage');
         Route::patch('/profile', [ProfileController::class, 'update']);
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::get('/preferences', [PreferenceController::class, 'show']);
@@ -232,25 +233,25 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('auth:sanctum')->group(function () {
             Route::post('/checkout', [MembershipController::class, 'initiateCheckout']);
-            
+
         });
-        Route::post('/payments',[MembershipPaymentWebhookController::class, 'handle']
-                )->middleware('throttle:10,1')
-                ->name('membership.payments.webhook');
+        Route::post('/payments', [MembershipPaymentWebhookController::class, 'handle']
+        )->middleware('throttle:10,1')
+            ->name('membership.payments.webhook');
         Route::get('/plans', [MembershipController::class, 'plans']);
     });
 
     Route::prefix('admin')->group(function () {
         Route::middleware('auth:sanctum')->group(function () {
-            Route::middleware('permission:users.manage')->group( function (){
+            Route::middleware('permission:users.manage')->group(function () {
                 Route::get('/dashboard', [AdminDashboardController::class, 'index']);
-                Route::post('/trusted-contributors/approve',[TrustedContributorController::class, 'approve']);
-                Route::get('/trusted-contributors/pending',[TrustedContributorController::class, 'pending']);
+                Route::post('/trusted-contributors/approve', [TrustedContributorController::class, 'approve']);
+                Route::get('/trusted-contributors/pending', [TrustedContributorController::class, 'pending']);
             });
-            
+
             Route::middleware('permission:settings.manage')->group(function () {
 
-                 // Create a department.
+                // Create a department.
                 Route::post(
                     '/departments',
                     [DepartmentController::class, 'store']
@@ -276,7 +277,7 @@ Route::prefix('v1')->group(function () {
                 // Department management
                 Route::get('/departments', [DepartmentController::class, 'adminIndex'])
                     ->name('departments.admin.index');
-                    // Activate or deactivate a department.
+                // Activate or deactivate a department.
                 Route::patch(
                     '/departments/{departmentId}/status',
                     [DepartmentController::class, 'updateStatus']
@@ -316,8 +317,8 @@ Route::prefix('v1')->group(function () {
 
     Route::get('/departments', [DepartmentController::class, 'index'])
         ->name('departments.index');
-    
-        // Notifications
+
+    // Notifications
     Route::prefix('notifications')
         ->middleware('auth:sanctum')
         ->group(function () {
@@ -325,6 +326,6 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [NotificationController::class, 'index']);
             Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
             Route::get('/preferences', [NotificationController::class, 'preferences']);
-            Route::put('/preferences',[NotificationController::class, 'updatePreferences']);
+            Route::put('/preferences', [NotificationController::class, 'updatePreferences']);
         });
 });
