@@ -1,6 +1,6 @@
 # KUI Club Platform — Database Architecture & System Flow Guide
 
-This branch contains the KUI Club **MySQL & MariaDB** installer (`KUI_Club_MySQL_Production.sql`) and this guide explaining how the database works and how it connects to the Laravel REST API and React frontend. The installer was successfully imported in MySQL 8.4.13; other MySQL and MariaDB versions were not tested in that run.
+This branch contains the KUI Club **MySQL & MariaDB** installer (`kui_club_db.sql.sql`) and this guide explaining how the database works and how it connects to the Laravel REST API and React frontend. The installer was successfully imported in MySQL 8.4.13; other MySQL and MariaDB versions were not tested in that run.
 
 ---
 
