@@ -1,0 +1,1 @@
+Responsive React + TypeScript + Vite frontend for the Kibabii University Informatics Club. It includes a public club website and a JWT-authenticated member workspace.

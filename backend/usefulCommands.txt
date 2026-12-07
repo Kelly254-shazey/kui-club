@@ -1,0 +1,211 @@
+Get-Content .\storage\logs\laravel.log -Tail 50 -Wait
+
+
+
+USE kui_club;
+
+DROP PROCEDURE IF EXISTS sp_create_membership_checkout;
+
+DELIMITER $$
+
+CREATE PROCEDURE sp_create_membership_checkout(
+    IN p_user_id BIGINT UNSIGNED,
+    IN p_plan_id BIGINT UNSIGNED,
+    IN p_provider_name VARCHAR(50),
+    IN p_idempotency_key VARCHAR(120)
+)
+SQL SECURITY DEFINER
+proc: BEGIN
+    DECLARE v_user_status VARCHAR(24) DEFAULT NULL;
+    DECLARE v_plan_active BOOLEAN DEFAULT FALSE;
+    DECLARE v_amount DECIMAL(12,2) DEFAULT NULL;
+    DECLARE v_currency CHAR(3) DEFAULT NULL;
+    DECLARE v_membership_id BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE v_payment_id BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE v_existing_payment_id BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE v_existing_membership_id BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE v_existing_plan_id BIGINT UNSIGNED DEFAULT NULL;
+    DECLARE v_existing_provider_name VARCHAR(50) DEFAULT NULL;
+    DECLARE v_membership_feature_enabled BOOLEAN DEFAULT FALSE;
+
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        SET @kui_actor_user_id = NULL;
+        SET @kui_content_state_change = NULL;
+        SET @kui_membership_activation = NULL;
+        SET @kui_payment_confirmation = NULL;
+        SET @kui_payment_reversal = NULL;
+        SET @kui_status_change_reason = NULL;
+        SET @kui_request_id = NULL;
+        SET @kui_client_ip = NULL;
+        RESIGNAL;
+    END;
+
+    START TRANSACTION;
+
+    SET @kui_actor_user_id = p_user_id;
+
+    SELECT account_status
+      INTO v_user_status
+      FROM users
+     WHERE user_id = p_user_id
+     FOR UPDATE;
+
+    IF v_user_status IS NULL OR v_user_status <> 'active' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Only active verified users can start a membership checkout.';
+    END IF;
+
+    IF p_idempotency_key IS NULL OR TRIM(p_idempotency_key) = ''
+       OR p_provider_name IS NULL OR TRIM(p_provider_name) = '' THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Provider name and idempotency key are required.';
+    END IF;
+
+    SELECT
+        pt.payment_transaction_id,
+        pt.membership_id,
+        m.membership_plan_id,
+        pt.provider_name
+    INTO
+        v_existing_payment_id,
+        v_existing_membership_id,
+        v_existing_plan_id,
+        v_existing_provider_name
+    FROM payment_transactions pt
+    JOIN memberships m
+      ON m.membership_id = pt.membership_id
+    WHERE pt.user_id = p_user_id
+      AND pt.idempotency_key = p_idempotency_key;
+
+    IF v_existing_payment_id IS NOT NULL THEN
+
+        IF v_existing_plan_id <> p_plan_id
+           OR v_existing_provider_name <> p_provider_name THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Idempotency key was already used with different checkout parameters.';
+        END IF;
+
+        SET @kui_actor_user_id = NULL;
+        SET @kui_content_state_change = NULL;
+        SET @kui_membership_activation = NULL;
+        SET @kui_payment_confirmation = NULL;
+        SET @kui_payment_reversal = NULL;
+        SET @kui_status_change_reason = NULL;
+        SET @kui_request_id = NULL;
+        SET @kui_client_ip = NULL;
+
+        COMMIT;
+
+        SELECT
+            v_existing_payment_id AS payment_transaction_id,
+            v_existing_membership_id AS membership_id,
+            'existing_request' AS result_status;
+
+        LEAVE proc;
+    END IF;
+
+    SELECT is_enabled
+      INTO v_membership_feature_enabled
+      FROM feature_flags
+     WHERE feature_key = 'premium_membership';
+
+    IF v_membership_feature_enabled IS NULL
+       OR v_membership_feature_enabled = FALSE THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Paid KUI membership checkout is not currently enabled.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM memberships m
+          JOIN payment_transactions pt
+            ON pt.membership_id = m.membership_id
+         WHERE m.user_id = p_user_id
+           AND m.status = 'pending'
+           AND pt.status IN ('initiated', 'pending')
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'A membership checkout is already pending for this user.';
+    END IF;
+
+    SELECT is_active, price_amount, currency
+      INTO v_plan_active, v_amount, v_currency
+      FROM membership_plans
+     WHERE membership_plan_id = p_plan_id
+     FOR UPDATE;
+
+    IF v_plan_active IS NULL OR v_plan_active = FALSE THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Membership plan is inactive or unavailable.';
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+          FROM memberships
+         WHERE user_id = p_user_id
+           AND status = 'active'
+           AND expires_at > UTC_TIMESTAMP(6)
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'User already has active KUI membership.';
+    END IF;
+
+    INSERT INTO memberships(
+        user_id,
+        membership_plan_id,
+        status,
+        activation_source
+    )
+    VALUES (
+        p_user_id,
+        p_plan_id,
+        'pending',
+        'payment'
+    );
+
+    SET v_membership_id = LAST_INSERT_ID();
+
+    INSERT INTO payment_transactions(
+        membership_id,
+        user_id,
+        provider_name,
+        idempotency_key,
+        amount,
+        currency,
+        status
+    )
+    VALUES (
+        v_membership_id,
+        p_user_id,
+        p_provider_name,
+        p_idempotency_key,
+        v_amount,
+        v_currency,
+        'initiated'
+    );
+
+    SET v_payment_id = LAST_INSERT_ID();
+
+    SET @kui_actor_user_id = NULL;
+    SET @kui_content_state_change = NULL;
+    SET @kui_membership_activation = NULL;
+    SET @kui_payment_confirmation = NULL;
+    SET @kui_payment_reversal = NULL;
+    SET @kui_status_change_reason = NULL;
+    SET @kui_request_id = NULL;
+    SET @kui_client_ip = NULL;
+
+    COMMIT;
+
+    SELECT
+        v_payment_id AS payment_transaction_id,
+        v_membership_id AS membership_id,
+        v_amount AS amount,
+        v_currency AS currency,
+        'created' AS result_status;
+
+END$$
+
+DELIMITER ;
