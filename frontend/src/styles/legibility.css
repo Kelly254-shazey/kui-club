@@ -1,0 +1,220 @@
+/* ============================================================
+   LEGIBILITY LAYER — loaded last, on purpose.
+   ------------------------------------------------------------
+   The rest of the stylesheet was authored with a small end of the
+   type scale (9–12px) that reads as "tiny" on a phone, and with
+   34px controls that are hard to hit with a thumb.
+
+   Two rules govern everything below, and they follow Apple's iOS
+   guidance rather than a decorative instinct:
+
+     1. Nothing a person is asked to read is smaller than 12.5px.
+        iOS Caption 1 is 12pt; Footnote 13pt; Body 17pt.
+     2. Nothing a person is asked to tap is smaller than 44×44pt.
+
+   The mechanical remap of the sub-0.78rem values lives in the
+   component stylesheets; this file owns the root scale, the body
+   size, and the touch-target floor.
+   ============================================================ */
+
+body {
+  /* 16px on desktop; the mobile block below lifts the root to 17px,
+     which is the size iOS body copy is set at. */
+  font-size: 1rem;
+}
+
+/* ------------------------------------------------------------------
+   Phones and small tablets (≤560px covers every current handset in
+   portrait, including large ones at 430px).
+   ------------------------------------------------------------------ */
+@media (max-width: 560px) {
+  html {
+    /* One lever, not two hundred: every rem in the system — type,
+       padding, gap — grows by 6.25% together, so the proportions the
+       design was drawn with survive. */
+    font-size: 17px;
+  }
+
+  /* ---- Touch targets: 44×44 minimum ---------------------------- */
+  .btn,
+  .btn-sm {
+    min-height: 44px;
+  }
+
+  .btn-icon,
+  .icon-btn-wrap,
+  .search-trigger,
+  .user-trigger,
+  .page-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .search-trigger,
+  .user-trigger,
+  .icon-btn-wrap {
+    justify-content: center;
+  }
+
+  /* A 0.82rem label inside a 44px pill looks under-set next to a
+     17px body; these are the controls a thumb actually lands on. */
+  .btn-sm {
+    font-size: 0.92rem;
+  }
+
+  .chip {
+    min-height: 44px;
+    padding: 8px 15px;
+    font-size: 0.86rem;
+  }
+
+  .tab {
+    min-height: 44px;
+    font-size: 0.92rem;
+  }
+
+  .filter-option {
+    min-height: 40px;
+    font-size: 0.88rem;
+  }
+
+  .browse-count {
+    font-size: 0.86rem;
+  }
+
+  /* The switch is 42×24 — visually correct, but a 24px-tall target
+     is too short for a thumb. Widen the hit area with a transparent
+     pseudo-element; the painted control does not move. */
+  .switch::before {
+    content: '';
+    position: absolute;
+    inset: -10px;
+    border-radius: 99px;
+  }
+
+  .notif-dot {
+    min-width: 18px;
+    height: 18px;
+  }
+
+  /* Footer links stack vertically, so the whole row is the target —
+     but the anchor itself was only 17px tall. */
+  .footer-col a,
+  .footer-contact {
+    display: inline-block;
+    padding-block: 9px;
+  }
+
+  .app-topbar-brand {
+    min-height: 44px;
+  }
+
+  /* A page header holds a title and a status badge side by side; the
+     badge is a single unbreakable line and cannot fit at 320px. */
+  .page-head-actions {
+    flex-wrap: wrap;
+  }
+
+  .page-head-actions .badge {
+    white-space: normal;
+    text-align: left;
+  }
+
+  /* ---- Type: the mid tier, lifted to iOS sizes ----------------- */
+  .card p,
+  .card li {
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  .project-tagline,
+  .group-desc,
+  .state-msg,
+  .announcement p,
+  .notif-msg,
+  .plan-desc,
+  .recording-meta {
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+
+  .footer-contact,
+  .footer-col h2,
+  .footer-bottom {
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .bottom-nav-item {
+    min-height: 52px;
+    justify-content: center;
+    font-size: 0.75rem;
+  }
+
+  /* Bottom navigation is thumb territory: give it the height iOS
+     gives a tab bar. */
+  .bottom-nav {
+    min-height: 58px;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Very narrow phones (≤380px — iPhone SE 1st gen, small Androids).
+   Five 44px controls plus the crest do not fit in 320px, so the
+   notifications bell leaves the bar here. It is not lost: the drawer
+   has a Notifications entry and /dashboard links to the same inbox.
+   ------------------------------------------------------------------ */
+@media (max-width: 380px) {
+  .topbar-actions > .icon-btn-wrap {
+    display: none;
+  }
+
+  .topbar-inner {
+    gap: 12px;
+  }
+
+  .container-wide.topbar-inner {
+    padding-inline: 14px;
+  }
+
+  /* Label + control on one row cannot fit at 320px; stack them so the
+     control keeps its full width instead of pushing the card wide. */
+  .settings-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .settings-row-text {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .plan-card {
+    padding: 20px;
+  }
+
+  /* The hero badge is a single unbreakable line ("Kibabii University ·
+     Computing & Informatics Club"). It is what gave the hero grid its
+     313px min-content; the grid track is minmax(0, 1fr) now, and this
+     lets the badge wrap rather than overflow its (correct) column. */
+  .hero-badge {
+    flex-wrap: wrap;
+    white-space: normal;
+    line-height: 1.4;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-chart {
+    gap: 4px;
+  }
+
+  .admin-bar {
+    min-width: 0;
+  }
+
+  /* Every other week label: the bars stay, the axis stays legible. */
+  .admin-bar:nth-child(even) .admin-bar-label {
+    visibility: hidden;
+  }
+}
