@@ -77,7 +77,7 @@ export default function Auth({
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [department, setDepartment] = useState('');
-  const [departments, setDepartments] = useState<Array<{ id: number | string; name: string }>>([]);
+  const [departments, setDepartments] = useState<Array<{ id: number | string; name: string; code?: string }>>([]);
   const [departmentError, setDepartmentError] = useState('');
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
@@ -86,7 +86,7 @@ export default function Auth({
   const [resetToken, setResetToken] = useState('');
   const selectedRegistrationDepartment = departments.find((item) => String(item.id) === department);
   const registrationDepartmentPrefix = mode === 'register' && selectedRegistrationDepartment
-    ? selectedRegistrationDepartment.name.replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase()
+    ? (selectedRegistrationDepartment.code || selectedRegistrationDepartment.name).replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase()
     : undefined;
   const registrationNumberTypingError = registrationNumber
     ? getRegistrationNumberTypingError(registrationNumber, registrationDepartmentPrefix)
@@ -131,6 +131,7 @@ export default function Auth({
       if (password.length < 8) return setError('Password must be at least 8 characters.');
       if (password !== confirm) return setError('Passwords do not match.');
       setSubmitting(true);
+      
       try {
         await authApi.confirmPasswordReset(resetToken, password);
         setPassword('');
@@ -183,7 +184,7 @@ export default function Auth({
       if (!registrationNumberMatch) return setError('Use the format XXX/123AB/YY for your registration number.');
       const selectedDepartment = departments.find((item) => String(item.id) === department);
       if (!selectedDepartment) return setError('Select an approved department.');
-      const departmentPrefix = selectedDepartment.name.replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase();
+      const departmentPrefix = (selectedDepartment.code || selectedDepartment.name).replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase();
       if (!departmentPrefix || registrationNumberMatch[1] !== departmentPrefix) {
         return setError(`Registration number must start with ${departmentPrefix || 'the department code'}/ to match the selected department.`);
       }
@@ -249,6 +250,7 @@ export default function Auth({
               ? mode === 'register' ? 'Create your account first. You will be registered for this event after sign-up.' : 'Sign in or create an account to finish registering for this event.'
               : mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : mode === 'verify' ? 'Confirm the verification link from your university email.' : 'Check your inbox and follow the password reset link. You can then choose a new password.'}
           </p>
+
           {mode === 'register' && (
             <>
               <div className="auth-name-grid">

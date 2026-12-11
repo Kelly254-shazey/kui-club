@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from './client';
+import { apiDelete, apiGet, apiPatch, apiPost, apiRequest, apiUpload } from './client';
 
 export type UserRole = 'Guest' | 'Student' | 'Trusted' | 'Leader' | 'Admin' | 'Super Admin';
 
@@ -12,12 +12,44 @@ export interface KuiUser {
   permissions?: string[];
 }
 
+interface BackendUser {
+  user_id: number | string;
+  registration_no?: string;
+  name?: string;
+  display_name?: string;
+  first_name?: string;
+  last_name?: string;
+  email: string;
+  role?: UserRole;
+  department?: string;
+  account_status?: string;
+}
+
+function mapBackendUser(user: BackendUser): KuiUser {
+  return {
+    id: user.user_id,
+    name: user.display_name || user.name || [user.first_name, user.last_name].filter(Boolean).join(' '),
+    email: user.email,
+    role: user.role || 'Student',
+    department: user.department,
+    membership_status: user.account_status === 'active' ? 'active' : 'pending',
+  };
+}
+
 export interface AuthResponse {
   access?: string;
   access_token?: string;
   refresh?: string;
   refresh_token?: string;
   user?: KuiUser;
+}
+
+async function normalizeAuthResponse(response: AuthResponse): Promise<AuthResponse> {
+  const backendUser = response.user as unknown as BackendUser | undefined;
+  return {
+    ...response,
+    user: backendUser?.user_id !== undefined ? mapBackendUser(backendUser) : undefined,
+  };
 }
 
 export interface ApiRecord {
@@ -94,8 +126,9 @@ export interface ApiCollection {
 }
 
 export const authApi = {
-  login: (registrationNumber: string, password: string) =>
-    apiPost<AuthResponse>('/auth/login/', { registration_number: registrationNumber, password }),
+  login: async (registrationNumber: string, password: string) => normalizeAuthResponse(
+    await apiPost<AuthResponse>('/auth/login', { identifier: registrationNumber, password }),
+  ),
   register: (data: {
     name: string;
     first_name: string;
@@ -104,16 +137,31 @@ export const authApi = {
     email: string;
     password: string;
     department: string;
-  }) => apiPost<AuthResponse>('/auth/register/', data),
-  me: () => apiGet<KuiUser>('/auth/me/'),
-  approvedDepartments: () => apiGet<Array<{ id: number | string; name: string }>>('/auth/departments/'),
-  requestPasswordReset: (email: string) => apiPost<void>('/auth/password/reset/', { email }),
+  }) => apiPost<AuthResponse>('/auth/register', {
+    registration_no: data.registration_number,
+    email: data.email,
+    password: data.password,
+    password_confirmation: data.password,
+    first_name: data.first_name,
+    last_name: data.second_name,
+    display_name: data.name,
+    department_id: data.department,
+  }),
+  me: async () => {
+    const profile = await apiGet<{ user: BackendUser }>('/users/profile');
+    return mapBackendUser(profile.user);
+  },
+  approvedDepartments: async () => {
+    const departments = await apiGet<Array<{ department_id: number | string; department_code: string; department_name: string }>>('/departments');
+    return departments.map(({ department_id, department_code, department_name }) => ({ id: department_id, name: department_name, code: department_code }));
+  },
+  requestPasswordReset: (email: string) => apiPost<void>('/auth/forgot-password', { email }),
   verifyEmail: (token: string) =>
-    apiPost<void>('/auth/email/verify/', { token }),
+    apiPost<void>('/auth/verify-email', { token }),
   resendEmailVerification: (email: string) =>
-    apiPost<void>('/auth/email/verify/resend/', { email }),
+    apiPost<void>('/auth/resend-verification', { email }),
   confirmPasswordReset: (token: string, password: string) =>
-    apiPost<void>('/auth/password/reset/confirm/', { token, password }),
+    apiPost<void>('/auth/reset-password', { token, password, password_confirmation: password }),
 };
 
 export const collections = {
@@ -129,8 +177,8 @@ export const collections = {
     itemAction: (id, action) => `/projects/${id}/${action}/`,
   },
   ideas: { list: '/ideas/', create: '/ideas/', itemAction: (id, action) => `/ideas/${id}/${action}/` },
-  forums: { list: '/forums/threads/', create: '/forums/threads/', itemAction: (id, action) => `/forums/threads/${id}/${action}/` },
-  groups: { list: '/groups/', create: '/groups/', itemAction: (id, action) => `/groups/${id}/${action}/` },
+  forums: { list: '/discussions/forum', create: '/discussions/threads', itemAction: (id, action) => `/discussions/threads/${id}/${action}` },
+  groups: { list: '/groups/', create: '/groups/', itemAction: (id, action) => `/groups/${id}/${action}` },
   events: { list: '/events/', create: '/events/', itemAction: (id, action) => `/events/${id}/${action}/` },
   notifications: {
     list: '/notifications/',
@@ -140,7 +188,10 @@ export const collections = {
 } satisfies Record<string, ApiCollection>;
 
 export const membershipApi = {
-  plans: () => apiGet<ApiRecord[]>('/membership/plans/'),
+  plans: async () => {
+    const plans = await apiGet<Array<{ membership_plan_id: number | string; plan_name: string; description?: string; price_amount?: number; currency?: string }>>('/membership/plans');
+    return plans.map((plan) => ({ ...plan, id: plan.membership_plan_id, name: plan.plan_name, price: plan.price_amount }));
+  },
   status: () => apiGet<ApiRecord>('/membership/status/'),
   checkout: (planId: string | number) =>
     apiPost<{ checkout_url: string }>('/payments/checkout/', { plan_id: planId }),
@@ -149,7 +200,10 @@ export const membershipApi = {
 };
 
 export const profileApi = {
-  update: (data: Partial<KuiUser>) => apiPatch<KuiUser>('/profile/', data),
+  update: (data: Partial<KuiUser>) => apiPatch<KuiUser>('/users/profile', {
+    first_name: data.name?.trim().split(/\s+/, 2)[0],
+    last_name: data.name?.trim().split(/\s+/, 2)[1],
+  }),
 };
 
 export const adminApi = {
@@ -170,14 +224,22 @@ export const adminApi = {
 
 export const communityApi = {
   forums: {
-    list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/forums/threads/', search, page)),
+    list: async (_search: string, _page: number) => {
+      const threads = await apiGet<Array<{ thread_id: number | string; thread_title: string; thread_description?: string; author?: string }>>('/discussions/forum');
+      return threads.map((thread) => ({ ...thread, id: thread.thread_id, title: thread.thread_title, body: thread.thread_description }));
+    },
     create: (data: { title: string; body: string; category: string }) =>
-      apiPost<ApiRecord>('/forums/threads/', data),
-    replies: (id: number | string) =>
-      apiGet<CollectionResponse<ApiRecord>>(`/forums/threads/${id}/replies/`),
+      apiPost<ApiRecord>('/discussions/threads', {
+        thread_title: data.title,
+        thread_description: data.body,
+        thread_type: 'forum',
+      }),
+    replies: async (id: number | string) => {
+      const posts = await apiGet<Array<{ post_id: number | string; post_body: string; author?: string }>>(`/discussions/threads/${id}/posts`);
+      return posts.map((post) => ({ ...post, id: post.post_id, body: post.post_body }));
+    },
     addReply: (id: number | string, body: string) =>
-      apiPost<ApiRecord>(`/forums/threads/${id}/replies/`, { body }),
+      apiPost<ApiRecord>(`/discussions/threads/${id}/posts`, { post_body: body }),
   },
   groups: {
     list: (search: string, page: number) =>
@@ -185,7 +247,7 @@ export const communityApi = {
     create: (data: { title: string; description: string; technologies: string[]; capacity: number }) =>
       apiPost<ApiRecord>('/groups/', data),
     join: (id: number | string, message: string) =>
-      apiPost<ApiRecord>(`/groups/${id}/join/`, { message }),
+      apiPost<ApiRecord>(`/groups/${id}/join-requests`, { message }),
   },
   events: {
     list: (search: string, page: number) =>
@@ -193,11 +255,11 @@ export const communityApi = {
     create: (data: { title: string; description: string; category: string; date: string; time: string; location: string }) =>
       apiPost<ApiRecord>('/events/', data),
     update: (id: number | string, data: Partial<{ title: string; description: string; category: string; date: string; time: string; location: string; status: string }>) =>
-      apiPatch<ApiRecord>(`/events/${id}/`, data),
+      apiRequest<ApiRecord>(`/events/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     register: (id: number | string) =>
-      apiPost<ApiRecord>(`/events/${id}/register/`, {}),
-    cancelRegistration: (id: number | string) =>
-      apiPost<ApiRecord>(`/events/${id}/registration/cancel/`, {}),
+      apiPost<ApiRecord>(`/events/${id}/register`, {}),
+    cancelRegistration: (registrationId: number | string) =>
+      apiPatch<ApiRecord>(`/events/${registrationId}/cancel-registrations`, {}),
   },
   reports: {
     list: (search: string, page: number) =>

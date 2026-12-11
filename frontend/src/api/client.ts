@@ -75,6 +75,10 @@ async function parseResponse<T>(response: Response): Promise<T> {
     throw new ApiError(message, response.status);
   }
 
+  if (typeof body === 'object' && body !== null && 'success' in body && 'data' in body) {
+    return (body as { data: T }).data;
+  }
+
   return body as T;
 }
 

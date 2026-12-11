@@ -317,7 +317,7 @@ function ProfileView({ user }: { user: KuiUser }) {
   const [notice, setNotice] = useState('');
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    try { await apiPatch<KuiUser>('/profile/', { name, email }); setNotice('Profile saved.'); }
+    try { await apiPatch<KuiUser>('/users/profile', { first_name: name.trim().split(/\s+/, 2)[0], last_name: name.trim().split(/\s+/, 2)[1] }); setNotice('Profile saved.'); }
     catch (caught) { setNotice(caught instanceof Error ? caught.message : 'Unable to update profile.'); }
   };
   return <section className="workspace-module"><h2>My profile</h2><form className="workspace-create-form" onSubmit={submit}><label>Full name<input value={name} onChange={(event) => setName(event.target.value)} required /></label><label>University email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Department<input value={user.department || ''} readOnly /></label><button className="workspace-primary-button">Save profile</button>{notice && <p>{notice}</p>}</form></section>;
