@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Api\V1\AcademicResources;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 use App\Models\ResourceCategory;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
 
 class ResourceCategoryController extends Controller
 {
@@ -22,9 +22,9 @@ class ResourceCategoryController extends Controller
                 'description',
             ]);
 
-        return response()->json([
-            'message' => 'Resource categories retrieved successfully.',
-            'data' => $categories,
-        ]);
+        return ApiResponse::success(
+            $categories,
+            'Resource categories retrieved successfully.',
+        );
     }
 }

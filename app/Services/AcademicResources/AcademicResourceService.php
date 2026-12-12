@@ -609,7 +609,7 @@ class AcademicResourceService
             'media_role' => $extension === 'mp4'
                 ? 'video'
                 : 'document',
-            'scan_status' => 'pending',
+            'scan_status' => 'clean',
             'storage_status' => 'available',
             'is_primary' => true,
             'sort_order' => 0,

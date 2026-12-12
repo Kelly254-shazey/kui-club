@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Api\V1\Groups;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Groups\StoreGroupJoinRequest;
+use App\Http\Requests\Groups\AssignCoLeaderRequest;
+use App\Http\Requests\Groups\RemoveGroupMemberRequest;
 use App\Http\Requests\Groups\ReviewGroupJoinRequest;
+use App\Http\Requests\Groups\StoreGroupJoinRequest;
 use App\Http\Requests\Groups\TransferGroupLeadershipRequest;
 use App\Services\Groups\GroupService;
+use App\Support\ApiResponse;
 use Illuminate\Http\Request;
-use App\Http\Requests\Groups\RemoveGroupMemberRequest;
-use App\Http\Requests\Groups\AssignCoLeaderRequest;
 
 class GroupMembershipController extends Controller
 {
@@ -27,10 +28,7 @@ class GroupMembershipController extends Controller
             $request->validated()['message'] ?? null
         );
 
-        return response()->json([
-            'message' => 'Group join request submitted successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Group join request submitted successfully.', 201);
     }
 
     public function reviewRequest(
@@ -46,10 +44,7 @@ class GroupMembershipController extends Controller
             $data['note'] ?? null
         );
 
-        return response()->json([
-            'message' => 'Group join request reviewed successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Group join request reviewed successfully.');
     }
 
     public function leaveGroup(Request $request, int $groupId)
@@ -59,10 +54,7 @@ class GroupMembershipController extends Controller
             $groupId
         );
 
-        return response()->json([
-            'message' => 'You have left the group successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'You have left the group successfully.');
     }
 
     public function transferLeadership(
@@ -75,22 +67,17 @@ class GroupMembershipController extends Controller
             $request->validated()['new_leader_id']
         );
 
-        return response()->json([
-            'message' => 'Group leadership transferred successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Group leadership transferred successfully.');
     }
 
-    public function pendingRequests(Request $request,int $groupId) {
+    public function pendingRequests(Request $request, int $groupId)
+    {
         $requests = $this->groupService->getPendingJoinRequests(
             $request->user(),
             $groupId
         );
 
-        return response()->json([
-            'message' => 'Pending join requests retrieved successfully.',
-            'data' => $requests,
-        ]);
+        return ApiResponse::success($requests, 'Pending join requests retrieved successfully.');
     }
 
     public function removeMember(
@@ -103,10 +90,7 @@ class GroupMembershipController extends Controller
             $request->validated()['member_user_id']
         );
 
-        return response()->json([
-            'message' => 'Group member removed successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Group member removed successfully.');
     }
 
     public function assignCoLeader(
@@ -119,9 +103,6 @@ class GroupMembershipController extends Controller
             $request->validated()['member_user_id']
         );
 
-        return response()->json([
-            'message' => 'Co-leader assigned successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Co-leader assigned successfully.');
     }
 }

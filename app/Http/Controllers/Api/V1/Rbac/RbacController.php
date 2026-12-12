@@ -8,6 +8,7 @@ use App\Http\Requests\Rbac\CreateOverrideRequest;
 use App\Http\Requests\Rbac\RevokeRoleRequest;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -27,10 +28,7 @@ class RbacController extends Controller
                 'is_system_role',
             ]);
 
-        return response()->json([
-            'message' => 'Roles retrieved successfully.',
-            'data' => $roles,
-        ]);
+        return ApiResponse::success($roles, 'Roles retrieved successfully.');
     }
 
     public function permissions(): JsonResponse
@@ -43,10 +41,7 @@ class RbacController extends Controller
                 'description',
             ]);
 
-        return response()->json([
-            'message' => 'Permissions retrieved successfully.',
-            'data' => $permissions,
-        ]);
+        return ApiResponse::success($permissions, 'Permissions retrieved successfully.');
     }
 
     public function myAccess(Request $request): JsonResponse
@@ -73,13 +68,10 @@ class RbacController extends Controller
                 'permission_key',
             ]);
 
-        return response()->json([
-            'message' => 'User access retrieved successfully.',
-            'data' => [
-                'roles' => $roles,
-                'permissions' => $permissions,
-            ],
-        ]);
+        return ApiResponse::success([
+            'roles' => $roles,
+            'permissions' => $permissions,
+        ], 'User access retrieved successfully.');
     }
 
     public function assignRole(AssignRoleRequest $request): JsonResponse
@@ -98,9 +90,7 @@ class RbacController extends Controller
             ]
         );
 
-        return response()->json([
-            'message' => 'Role assigned successfully.',
-        ], 201);
+        return ApiResponse::success(null, 'Role assigned successfully.', 201);
     }
 
     public function revokeRole(RevokeRoleRequest $request): JsonResponse
@@ -118,9 +108,7 @@ class RbacController extends Controller
             ]
         );
 
-        return response()->json([
-            'message' => 'Role revoked successfully.',
-        ]);
+        return ApiResponse::success(null, 'Role revoked successfully.');
     }
 
     public function createOverride(CreateOverrideRequest $request): JsonResponse
@@ -169,12 +157,9 @@ class RbacController extends Controller
                     ]);
             });
 
-            return response()->json([
-                'message' => 'Permission override created successfully.',
-                'data' => [
-                    'override_id' => $overrideId,
-                ],
-            ], 201);
+            return ApiResponse::success([
+                'override_id' => $overrideId,
+            ], 'Permission override created successfully.', 201);
 
         } finally {
             // Prevent audit information leaking into later requests.
@@ -215,10 +200,7 @@ class RbacController extends Controller
             ->orderByDesc('upo.created_at')
             ->get();
 
-        return response()->json([
-            'message' => 'Permission overrides retrieved successfully.',
-            'data' => $overrides,
-        ]);
+        return ApiResponse::success($overrides, 'Permission overrides retrieved successfully.');
     }
 
     public function revokeOverride(Request $request, int $overrideId): JsonResponse
@@ -274,19 +256,13 @@ class RbacController extends Controller
         }
 
         if ($result === 'not_found') {
-            return response()->json([
-                'message' => 'Permission override not found.',
-            ], 404);
+            return ApiResponse::error('Permission override not found.', 404);
         }
 
         if ($result === 'already_revoked') {
-            return response()->json([
-                'message' => 'This permission override has already been revoked.',
-            ], 409);
+            return ApiResponse::error('This permission override has already been revoked.', 409);
         }
 
-        return response()->json([
-            'message' => 'Permission override revoked successfully.',
-        ]);
+        return ApiResponse::success(null, 'Permission override revoked successfully.');
     }
 }

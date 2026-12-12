@@ -1,5 +1,7 @@
 <?php
 
-test('the backend health endpoint responds successfully', function () {
-    $this->get('/up')->assertOk();
+test('the application returns a successful response', function () {
+    $response = $this->get('/');
+
+    $response->assertStatus(200);
 });

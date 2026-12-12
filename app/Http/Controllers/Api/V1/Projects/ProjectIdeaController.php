@@ -3,15 +3,16 @@
 namespace App\Http\Controllers\Api\V1\Projects;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Projects\RespondToIdeaInvitationRequest;
+use App\Http\Requests\Projects\ReviewCollaborationRequest;
+use App\Http\Requests\Projects\StoreCollaborationRequest;
+use App\Http\Requests\Projects\StoreIdeaInvitationRequest;
 use App\Http\Requests\Projects\StoreProjectIdeaRequest;
+use App\Http\Requests\Projects\UpdateProjectIdeaRequest;
 use App\Services\Projects\ProjectIdeaService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Http\Requests\Projects\UpdateProjectIdeaRequest;
-use App\Http\Requests\Projects\StoreCollaborationRequest;
-use App\Http\Requests\Projects\ReviewCollaborationRequest;
-use App\Http\Requests\Projects\RespondToIdeaInvitationRequest;
-use App\Http\Requests\Projects\StoreIdeaInvitationRequest;
 
 class ProjectIdeaController extends Controller
 {
@@ -29,10 +30,7 @@ class ProjectIdeaController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Project idea created successfully.',
-            'data' => $idea,
-        ], 201);
+        return ApiResponse::success($idea, 'Project idea created successfully.', 201);
     }
 
     public function index(Request $request): JsonResponse
@@ -46,26 +44,21 @@ class ProjectIdeaController extends Controller
 
         $ideas = $this->projectIdeaService->getIdeas($filters);
 
-        return response()->json([
-            'message' => 'Project ideas retrieved successfully.',
-            'data' => $ideas,
-        ]);
+        return ApiResponse::paginatedPaginator(
+            $ideas,
+            'Project ideas retrieved successfully.',
+        );
     }
 
     public function show(int $id): JsonResponse
     {
         $idea = $this->projectIdeaService->getIdea($id);
 
-        if (!$idea) {
-            return response()->json([
-                'message' => 'Project idea not found.',
-            ], 404);
+        if (! $idea) {
+            return ApiResponse::error('Project idea not found.', 404);
         }
 
-        return response()->json([
-            'message' => 'Project idea retrieved successfully.',
-            'data' => $idea,
-        ]);
+        return ApiResponse::success($idea, 'Project idea retrieved successfully.');
     }
 
     public function publish(int $id): JsonResponse
@@ -75,15 +68,12 @@ class ProjectIdeaController extends Controller
             $id
         );
 
-        return response()->json([
-            'message' => 'Project idea published successfully.',
-            'data' => $idea,
-        ]);
+        return ApiResponse::success($idea, 'Project idea published successfully.');
     }
 
     public function update(
-    UpdateProjectIdeaRequest $request,
-    int $id
+        UpdateProjectIdeaRequest $request,
+        int $id
     ): JsonResponse {
         $idea = $this->projectIdeaService->updateIdea(
             $request->user(),
@@ -91,10 +81,7 @@ class ProjectIdeaController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Project idea updated successfully.',
-            'data' => $idea,
-        ]);
+        return ApiResponse::success($idea, 'Project idea updated successfully.');
     }
 
     public function destroy(int $id): JsonResponse
@@ -104,11 +91,8 @@ class ProjectIdeaController extends Controller
             $id
         );
 
-        return response()->json([
-            'message' => 'Project idea deleted successfully.',
-        ]);
+        return ApiResponse::success(null, 'Project idea deleted successfully.');
     }
-
 
     public function requestCollaboration(
         StoreCollaborationRequest $request,
@@ -120,12 +104,12 @@ class ProjectIdeaController extends Controller
             $request->validated()['request_message'] ?? null
         );
 
-        return response()->json([
-            'message' => 'Collaboration request submitted successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success(
+            $result,
+            'Collaboration request submitted successfully.',
+            201,
+        );
     }
-
 
     public function reviewCollaborationRequest(
         ReviewCollaborationRequest $request,
@@ -138,26 +122,22 @@ class ProjectIdeaController extends Controller
             $request->validated()['collaborator_role'] ?? null
         );
 
-        return response()->json([
-            'message' => 'Collaboration request reviewed successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Collaboration request reviewed successfully.');
     }
 
-    //requester 
+    // requester
     public function myCollaborationRequests(Request $request): JsonResponse
     {
         $requests = $this->projectIdeaService
             ->getMyCollaborationRequests($request->user());
 
-        return response()->json([
-            'message' => 'Your collaboration requests retrieved successfully.',
-            'data' => $requests,
-        ]);
+        return ApiResponse::success(
+            $requests,
+            'Your collaboration requests retrieved successfully.',
+        );
     }
 
-
-    //idea owner
+    // idea owner
     public function incomingCollaborationRequests(
         Request $request,
         int $id
@@ -165,26 +145,23 @@ class ProjectIdeaController extends Controller
         $requests = $this->projectIdeaService
             ->getIncomingCollaborationRequests($request->user(), $id);
 
-        return response()->json([
-            'message' => 'Incoming collaboration requests retrieved successfully.',
-            'data' => $requests,
-        ]);
+        return ApiResponse::success(
+            $requests,
+            'Incoming collaboration requests retrieved successfully.',
+        );
     }
-    
+
     public function sendInvitation(StoreIdeaInvitationRequest $request,
-    int $id) {
+        int $id)
+    {
         $invitation = $this->projectIdeaService->sendInvitation(
             $request->user(),
             $id,
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Invitation sent successfully.',
-            'data' => $invitation,
-        ], 201);
+        return ApiResponse::success($invitation, 'Invitation sent successfully.', 201);
     }
-
 
     public function respondToInvitation(
         RespondToIdeaInvitationRequest $request,
@@ -196,10 +173,6 @@ class ProjectIdeaController extends Controller
             $request->validated()['response']
         );
 
-        return response()->json([
-            'message' => 'Invitation response submitted successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Invitation response submitted successfully.');
     }
-
 }

@@ -3,83 +3,90 @@
 namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ContributorRegisterRequest;
 use App\Http\Requests\Auth\RegisterRequest;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use App\Services\Auth\RegistrationService;
+use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Throwable;
 
 class RegisterController extends Controller
 {
-    // Handle the registration of a new student
-    public function store(RegisterRequest $request)
-    {
+    // Handle student registration requests.
+    public function store(
+        RegisterRequest $request,
+        RegistrationService $registrationService
+    ) {
+        // RegisterRequest handles request validation.
         $validated = $request->validated();
 
-        // Hash the password before storing it in the database
-        $passwordHash = Hash::make($validated['password']);
-
-        // Generate a secure email verification token
-        $emailVerificationToken = bin2hex(random_bytes(32));
-
-        // store only the hashed email verification token in the database
-        $emailTokenHash = hash('sha256', $emailVerificationToken);
-
-        // Register the user using a stored procedure
-        $result = DB::select(
-            'CALL sp_register_student(?, ?, ?, ?, ?, ?, ?)',
-            [
-                $validated['registration_no'],
-                $validated['email'],
-                $passwordHash,
-                $validated['first_name'],
-                $validated['last_name'],
-                $validated['department_id'],
-                $emailTokenHash,
-            ]
-        );
-
-        $registration = $result[0] ?? null;
-
-        if (
-            $registration === null
-            || ! isset(
-                $registration->user_id,
-                $registration->account_status,
-                $registration->manual_approval_required
-            )
-        ) {
-            Log::error('Student registration procedure returned an unexpected result.');
-
-            return response()->json(['message' => 'Registration failed. Please try again.'], 500);
-        }
-
-        // Send the original token to the student's email
         try {
-            Mail::raw(
-                "Please verify your email using the following token:\n\n{$emailVerificationToken}\n\nThis token will expire in 24 hours.",
-                function ($message) use ($validated) {
-                    $message->to($validated['email'])
-                        ->subject('Email Verification');
-                }
+            // Delegate registration logic to the service.
+            $registration = $registrationService->register($validated);
+
+            return ApiResponse::success(
+                $registration,
+                'Registration successful. Please check your email for verification instructions.',
+                201,
             );
+
+        } catch (ValidationException $e) {
+            // Preserve Laravel validation errors and return HTTP 422.
+            throw $e;
+        } catch (RuntimeException $e) {
+            // Return expected registration or email errors.
+            return ApiResponse::error($e->getMessage(), 500);
+
         } catch (Throwable $e) {
-            // Log the error and return a response
-            Log::error('Failed to send email verification.', ['exception_class' => $e::class]);
+            // Log unexpected errors.
+            Log::error('Unexpected student registration error.', [
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]);
 
-            return response()->json(['message' => 'Failed to send verification email. Please contact support.'], 500);
+            return ApiResponse::error('Registration failed. Please try again.', 500);
         }
+    }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Registration successful. Please check your email for verification instructions.',
-            'data' => [
-                'user_id' => $registration->user_id,
-                'account_status' => $registration->account_status,
-                'manual_approval_required' => (bool) $registration->manual_approval_required,
-            ],
-        ], 201);
+    /*
+    Handle trusted contributor registration requests.
+     Trusted contributors must verify their email and wait
+     for administrator approval before accessing the platform.
+    */
+    public function storeContributor(
+        ContributorRegisterRequest $request,
+        RegistrationService $registrationService
+    ) {
+        // Retrieve only the fields validated by the Form Request.
+        $validated = $request->validated();
 
+        try {
+            // Delegate contributor registration to the service.
+            $registration = $registrationService->registerContributor($validated);
+
+            return ApiResponse::success(
+                $registration,
+                'Registration submitted successfully. Please verify your email. Your account will require administrator approval.',
+                201,
+            );
+
+        } catch (ValidationException $e) {
+            // Preserve validation errors and return HTTP 422.
+            throw $e;
+        } catch (RuntimeException $e) {
+            // Return expected registration or email errors.
+            return ApiResponse::error($e->getMessage(), 500);
+
+        } catch (Throwable $e) {
+            // Log unexpected errors.
+            Log::error('Unexpected trusted contributor registration error.', [
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]);
+
+            return ApiResponse::error('Registration failed. Please try again.', 500);
+        }
     }
 }

@@ -41,15 +41,11 @@ class MembershipService
         User $user,
         array $data
     ): array {
-        if (app(PaymentWebhookVerifierInterface::class) instanceof UnconfiguredPaymentWebhookVerifier) {
-            abort(503, 'Membership payments are not available. Please try again later.');
-        }
-
         $providerName = config(
             'services.kui_payment.provider',
             'unconfigured'
         );
-
+        
         // Step 1: Create the pending payment through the stored procedure.
         $result = DB::select(
             'CALL sp_create_membership_checkout(?, ?, ?, ?)',
@@ -66,6 +62,7 @@ class MembershipService
                 'Checkout procedure returned no result.'
             );
         }
+        
 
         $paymentTransactionId =
             $result[0]->payment_transaction_id;

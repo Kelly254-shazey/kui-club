@@ -4,11 +4,10 @@ namespace App\Services\Events;
 
 use Illuminate\Support\Facades\DB;
 use App\Models\User;
-use App\Services\DatabaseActorContext;
 use App\Models\Event;
 use App\Models\EventInvitation;
 use Illuminate\Auth\Access\AuthorizationException;
-
+use App\Services\DatabaseActorContext;
 
 class EventService
 {   
@@ -34,7 +33,7 @@ class EventService
                 return $event->refresh();
 
             } finally {
-                $this->actorContext->clear();
+                $this->actorContext->set($user);
             }
         });
     }
@@ -127,7 +126,7 @@ class EventService
                 return $event->refresh();
 
             } finally {
-                $this->actorContext->clear();
+                $this->actorContext->set($user);
             }
         });
     }

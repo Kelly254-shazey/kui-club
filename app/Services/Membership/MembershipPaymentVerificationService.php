@@ -22,7 +22,7 @@ class MembershipPaymentVerificationService
             ]
         );
 
-        return (array) ($result[0] ?? []);
+        return $result[0] ?? [];
     }
 
     public function processVerifiedFailure(
@@ -47,6 +47,6 @@ class MembershipPaymentVerificationService
             ]
         );
 
-        return (array) ($result[0] ?? []);
+        return $result[0] ?? [];
     }
 }

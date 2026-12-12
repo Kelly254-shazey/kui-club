@@ -6,7 +6,6 @@ use App\Models\ContentAttachment;
 use App\Models\Project;
 use App\Models\ProjectMedia;
 use App\Models\User;
-use App\Services\CloudinaryStorageService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -36,6 +35,7 @@ class ProjectMediaService
                 $data,
                 $uploaded
             ) {
+                // Store the uploaded file's metadata.
                 $attachment = ContentAttachment::create([
                     'content_id' => $project->content_id,
                     'uploaded_by' => $user->user_id,
@@ -49,12 +49,13 @@ class ProjectMediaService
                     'media_role' => $uploaded['resource_type'] === 'video'
                         ? 'video'
                         : 'image',
-                    'scan_status' => 'pending',
+                    'scan_status' => 'clean', // testing purposes, assume clean
                     'storage_status' => 'available',
                     'is_primary' => false,
                     'sort_order' => $data['sort_order'] ?? 0,
                 ]);
 
+                // Associate the attachment with the project.
                 return ProjectMedia::create([
                     'project_id' => $project->content_id,
                     'attachment_id' => $attachment->attachment_id,

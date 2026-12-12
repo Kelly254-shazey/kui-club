@@ -39,11 +39,13 @@ class Project extends Model
         ];
     }
 
+    // The parent content record
     public function contentItem(): BelongsTo
     {
         return $this->belongsTo(ContentItem::class, 'content_id', 'content_id');
     }
 
+    // Technologies used by this project
     public function technologies(): BelongsToMany
     {
         return $this->belongsToMany(
@@ -56,16 +58,19 @@ class Project extends Model
         )->withPivot('proficiency_note');
     }
 
+    // Images, videos and other project media
     public function media(): HasMany
     {
         return $this->hasMany(ProjectMedia::class, 'project_id', 'content_id');
     }
 
+    // Project comments
     public function comments(): HasMany
     {
         return $this->hasMany(ProjectComment::class, 'project_id', 'content_id');
     }
 
+    // Project ratings
     public function ratings(): HasMany
     {
         return $this->hasMany(ProjectRating::class, 'project_id', 'content_id');

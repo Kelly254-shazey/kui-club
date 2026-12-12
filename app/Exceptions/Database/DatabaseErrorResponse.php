@@ -13,8 +13,12 @@ class DatabaseErrorResponse
     public function toArray(): array
     {
         return [
+            'success' => false,
             'message' => $this->message,
-            'error_code' => $this->errorCode,
+            'data' => null,
+            'errors' => [
+                'code' => $this->errorCode,
+            ],
         ];
     }
 }

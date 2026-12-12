@@ -137,7 +137,9 @@ class DiscussionService
             throw new AuthorizationException('This discussion thread is locked.');
         }
 
-        $this->ensureThreadAccess($user, $thread);
+        if ($thread->thread_type === 'group') {
+            $this->ensureGroupMember($user, $thread->group_id);
+        }
 
         $parentPostId = $data['parent_post_id'] ?? null;
 
@@ -191,7 +193,6 @@ class DiscussionService
         return [
             'post_id' => $contentId,
             'thread_id' => $threadId,
-            'thread_type' => $thread->thread_type,
             'publication_requested' => true,
         ];
     }
@@ -203,26 +204,32 @@ class DiscussionService
     {   
 
 
-        $thread = DB::table('discussion_threads as dt')
-            ->join('content_items as ci', 'ci.content_id', '=', 'dt.content_id')
-            ->where('dt.content_id', $threadId)
-            ->where('ci.lifecycle_status', 'published')
-            ->whereNull('ci.deleted_at')
-            ->select('dt.*', 'ci.visibility')
+        $thread = DB::table('discussion_threads')
+            ->where('content_id', $threadId)
             ->first();
 
-        if (! $thread) {
+        if (!$thread) {
             throw new ModelNotFoundException('Discussion thread not found.');
         }
 
-        $this->ensureThreadAccess($user, $thread);
+        if ($thread->thread_type === 'group') {
+            $this->ensureGroupMember($user, $thread->group_id);
+        }
+
+    
+        $threadExists = DB::table('discussion_threads')
+            ->where('content_id', $threadId)
+            ->exists();
+
+        if (!$threadExists) {
+            throw new ModelNotFoundException('Discussion thread not found.');
+        }
 
         return DB::table('discussion_posts as dp')
             ->join('content_items as ci', 'ci.content_id', '=', 'dp.content_id')
             ->join('users as u', 'u.user_id', '=', 'ci.owner_id')
             ->where('dp.thread_id', $threadId)
             ->where('ci.lifecycle_status', 'published')
-            ->where('ci.visibility', $thread->visibility)
             ->whereNull('ci.deleted_at')
             ->select([
                 'dp.content_id as post_id',
@@ -235,19 +242,6 @@ class DiscussionService
             ])
             ->orderBy('ci.published_at')
             ->paginate(20);
-    }
-
-    private function ensureThreadAccess(User $user, object $thread): void
-    {
-        if ($thread->thread_type === 'group' && $thread->visibility === 'group' && $thread->group_id !== null) {
-            $this->ensureGroupMember($user, $thread->group_id);
-
-            return;
-        }
-
-        if ($thread->thread_type !== 'forum' || $thread->visibility !== 'public') {
-            throw new ModelNotFoundException('Discussion thread not found.');
-        }
     }
 
     /**

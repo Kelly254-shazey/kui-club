@@ -8,6 +8,7 @@ use App\Http\Resources\ProjectMediaResource;
 use App\Models\Project;
 use App\Models\ProjectMedia;
 use App\Services\Projects\ProjectMediaService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,26 +39,24 @@ class ProjectMediaController extends Controller
             ->first();
 
         if (! $project) {
-            return response()->json([
-                'message' => 'Project not found.',
-            ], 404);
+            return ApiResponse::error('Project not found.', 404);
         }
 
         $media = $project->media()
             ->whereHas('attachment', function ($query) {
                 $query->whereNull('deleted_at')
                     ->where('storage_status', 'available')
-                    ->where('scan_status', 'clean');
+                    ->whereIn('scan_status', ['clean', 'not_required']);
             })
             ->with('attachment')
             ->orderBy('sort_order')
             ->orderBy('project_media_id')
             ->get();
 
-        return response()->json([
-            'message' => 'Project media retrieved successfully.',
-            'data' => ProjectMediaResource::collection($media),
-        ]);
+        return ApiResponse::resource(
+            ProjectMediaResource::collection($media),
+            'Project media retrieved successfully.',
+        );
     }
 
     public function store(
@@ -77,21 +76,24 @@ class ProjectMediaController extends Controller
             ->first();
 
         if (! $project) {
-            return response()->json([
-                'message' => 'Project not found or you are not authorized to modify it.',
-            ], 404);
+            return ApiResponse::error(
+                'Project not found or you are not authorized to modify it.',
+                404,
+            );
         }
 
+        // Upload project media.
         $media = $mediaService->upload(
             $user,
             $project,
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Project media uploaded successfully.',
-            'data' => new ProjectMediaResource($media),
-        ], 201);
+        return ApiResponse::resource(
+            new ProjectMediaResource($media),
+            'Project media uploaded successfully.',
+            201,
+        );
     }
 
     public function destroy(
@@ -114,15 +116,14 @@ class ProjectMediaController extends Controller
             ->first();
 
         if (! $media) {
-            return response()->json([
-                'message' => 'Media not found or you are not authorized to delete it.',
-            ], 404);
+            return ApiResponse::error(
+                'Media not found or you are not authorized to delete it.',
+                404,
+            );
         }
 
         $mediaService->delete($media);
 
-        return response()->json([
-            'message' => 'Project media deleted successfully.',
-        ]);
+        return ApiResponse::success(null, 'Project media deleted successfully.');
     }
 }

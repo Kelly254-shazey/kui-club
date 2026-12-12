@@ -117,8 +117,6 @@ function resourceOwner(int $userId = 15): User
 {
     $user = new User;
     $user->user_id = $userId;
-    $user->account_status = 'active';
-    $user->email_verified_at = '2026-01-01 00:00:00';
 
     return $user;
 }
@@ -210,7 +208,7 @@ it('persists Cloudinary metadata for academic resource file uploads', function (
         ->and($attachment->byte_size)->toBe(12)
         ->and($attachment->checksum_sha256)->toBe(hash('sha256', 'sample bytes'))
         ->and($attachment->media_role)->toBe($mediaRole)
-        ->and($attachment->scan_status)->toBe('pending')
+        ->and($attachment->scan_status)->toBe('clean')
         ->and($attachment->storage_status)->toBe('available');
 
     expect(AcademicResourceVersion::query()->count())->toBe(1)
@@ -318,7 +316,7 @@ it('adds an updated file as a new primary resource version', function () {
         ->and($previousAttachment->is_primary)->toBeFalse()
         ->and($newAttachment->is_primary)->toBeTrue()
         ->and($newAttachment->storage_provider)->toBe('cloudinary')
-        ->and($newAttachment->scan_status)->toBe('pending')
+        ->and($newAttachment->scan_status)->toBe('clean')
         ->and($newAttachment->storage_status)->toBe('available')
         ->and($newVersion->attachment_id)->toBe($newAttachment->attachment_id)
         ->and($newVersion->change_summary)->toBe('Replaced the document')

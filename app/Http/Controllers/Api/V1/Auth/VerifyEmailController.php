@@ -2,43 +2,36 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
+use App\Exceptions\Auth\EmailVerificationException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\VerifyEmailResquest;
+use App\Services\Auth\EmailVerificationService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 class VerifyEmailController extends Controller
 {
-    public function store(VerifyEmailResquest $request): JsonResponse
-    {
-        // Validate the verification token.
+    public function store(
+        VerifyEmailResquest $request,
+        EmailVerificationService $verificationService
+    ): JsonResponse {
+        // Retrieve the validated verification token.
         $validated = $request->validated();
 
-        // Hash the plain token before sending it to MySQL.
-        $tokenHash = hash('sha256', $validated['token']);
-
-        $result = DB::select(
-            'CALL sp_verify_student_email(?)',
-            [$tokenHash]
-        );
-
-        if (empty($result)) {
-            Log::error('Email verification procedure returned no result.');
-
-            return response()->json([
-                'message' => 'Unable to complete email verification.',
-            ], 500);
+        try {
+            // Delegate verification logic to the service.
+            $verification = $verificationService->verify(
+                $validated['token']
+            );
+        } catch (EmailVerificationException $exception) {
+            // Return a client error for invalid or expired tokens.
+            return ApiResponse::error($exception->getMessage(), 422);
+        } catch (RuntimeException $exception) {
+            // Return a generic server error without exposing internals.
+            return ApiResponse::error('Unable to complete email verification.', 500);
         }
 
-        $verification = $result[0];
-
-        return response()->json([
-            'message' => 'Email verified successfully.',
-            'data' => [
-                'user_id' => $verification->user_id,
-                'account_status' => $verification->account_status,
-            ],
-        ], 200);
+        return ApiResponse::success($verification, 'Email verified successfully.');
     }
 }

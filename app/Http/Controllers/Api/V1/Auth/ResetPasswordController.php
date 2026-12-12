@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -27,9 +28,7 @@ class ResetPasswordController extends Controller
         if (empty($result)) {
             Log::error('Password reset procedure returned no result.');
 
-            return response()->json([
-                'message' => 'Unable to reset your password.',
-            ], 500);
+            return ApiResponse::error('Unable to reset your password.', 500);
         }
 
         $userId = $result[0]->user_id;
@@ -40,8 +39,9 @@ class ResetPasswordController extends Controller
             $user->tokens()->delete();
         }
 
-        return response()->json([
-            'message' => 'Password reset successfully. Please log in with your new password.',
-        ], 200);
+        return ApiResponse::success(
+            null,
+            'Password reset successfully. Please log in with your new password.',
+        );
     }
 }

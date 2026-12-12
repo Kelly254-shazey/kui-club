@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ContentItem extends Model
 {
-    use SoftDeletes;
+    //use SoftDeletes;
 
     protected $table = 'content_items';
 

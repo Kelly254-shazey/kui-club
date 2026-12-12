@@ -15,6 +15,7 @@ class Department extends Model
 
     protected $keyType = 'int';
 
+    //department_user relationship,department has many users
     public function users(): HasMany {
         return $this->hasMany(User::class, 'department_id', 'department_id');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Payments;
 
+use App\Payments\PayHero\PayHeroPaymentProvider;
 use RuntimeException;
 
 class PaymentProviderManager
@@ -14,8 +15,6 @@ class PaymentProviderManager
         );
 
         return match ($provider) {
-            'mock' => app(MockPaymentProvider::class),
-
             'payhero' => app(PayHeroPaymentProvider::class),
 
             default => throw new RuntimeException(

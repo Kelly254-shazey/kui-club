@@ -8,7 +8,7 @@ use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
     $this->admin = Mockery::mock(User::class)->makePartial();
-    $this->admin->setRawAttributes(['user_id' => 99, 'account_status' => 'active', 'email_verified_at' => '2026-01-01 00:00:00']);
+    $this->admin->setRawAttributes(['user_id' => 99]);
 
     $this->dashboardService = Mockery::mock(AdminDashboardService::class);
     $this->settingsService = Mockery::mock(AdminSettingsService::class);

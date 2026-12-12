@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Moderation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Moderation\SubmitContentReportRequest;
 use App\Services\Moderation\ModerationReportService;
+use App\Support\ApiResponse;
 
 class ContentReportController extends Controller
 {
@@ -19,9 +20,6 @@ class ContentReportController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Content reported successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Content reported successfully.', 201);
     }
 }

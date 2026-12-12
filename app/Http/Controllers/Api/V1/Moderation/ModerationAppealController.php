@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Moderation\DecideModerationAppealRequest;
 use App\Http\Requests\Moderation\SubmitModerationAppealRequest;
 use App\Services\Moderation\ModerationAppealService;
+use App\Support\ApiResponse;
 
 class ModerationAppealController extends Controller
 {
@@ -20,10 +21,7 @@ class ModerationAppealController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Moderation appeal submitted successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Moderation appeal submitted successfully.', 201);
     }
 
     public function decide(
@@ -36,9 +34,6 @@ class ModerationAppealController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Moderation appeal decision recorded successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Moderation appeal decision recorded successfully.');
     }
 }

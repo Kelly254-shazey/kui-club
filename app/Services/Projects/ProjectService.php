@@ -7,15 +7,16 @@ use App\Models\ContentItem;
 use App\Models\Project;
 use App\Models\Technology;
 use App\Models\User;
-use App\Services\CloudinaryStorageService;
-use App\Services\DatabaseActorContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
+use App\Services\CloudinaryStorageService;
+use App\Services\DatabaseActorContext;
 
 class ProjectService
 {
+    // Create a new project with the given data and associate it with the provided user.
     public function createProject(User $user, array $data): Project
     {
         return DB::transaction(function () use ($user, $data) {
@@ -58,6 +59,7 @@ class ProjectService
         });
     }
 
+    // Retrieve a paginated list of projects based on the provided filters.
     public function listProjects(array $filters = []): LengthAwarePaginator
     {
         return Project::query()
@@ -85,6 +87,7 @@ class ProjectService
             ->withQueryString();
     }
 
+    // Retrive a published project by id
     public function findPublishedProject(int $id): ?Project
     {
         return Project::query()
@@ -96,15 +99,12 @@ class ProjectService
             ->with([
                 'contentItem.owner',
                 'technologies',
-                'media' => fn ($query) => $query->whereHas('attachment', function ($attachment) {
-                    $attachment->whereNull('deleted_at')
-                        ->where('storage_status', 'available')
-                        ->where('scan_status', 'clean');
-                })->with('attachment'),
+                'media.attachment',
             ])
             ->first();
     }
 
+    // update
     public function updateProject(User $user, int $id, array $data): ?Project
     {
 
@@ -132,6 +132,7 @@ class ProjectService
 
             unset($data['technologies']);
 
+            // Update ordinary project fields.
             $project->update($data);
 
             // Keep the shared content title synchronized.
@@ -173,6 +174,7 @@ class ProjectService
             return false;
         }
 
+        // Get all attachments belonging to this project.
         $attachments = ContentAttachment::query()
             ->where('content_id', $project->content_id)
             ->whereNull('deleted_at')
@@ -231,8 +233,10 @@ class ProjectService
 
         foreach ($names as $name) {
 
+            // Normalize the submitted name.
             $name = preg_replace('/\s+/', ' ', trim($name));
 
+            // Reuse an existing technology if it exists.
             $technology = Technology::where(
                 'technology_name',
                 $name
@@ -240,6 +244,7 @@ class ProjectService
 
             if (! $technology) {
 
+                // Generate a URL-friendly slug.
                 $baseSlug = Str::slug($name);
                 $slug = $baseSlug;
                 $counter = 1;
@@ -302,11 +307,6 @@ class ProjectService
     int $projectId,
     array $data
     ): array {
-        $visible = Project::query()->where('content_id', $projectId)
-            ->whereHas('contentItem', fn ($query) => $query->where('lifecycle_status', 'published')->where('visibility', 'public'))
-            ->exists();
-        abort_unless($visible, 404, 'Project not found.');
-
         $actorContext = app(DatabaseActorContext::class);
         $actorContext->set($user);
 
@@ -321,7 +321,7 @@ class ProjectService
                 ]
             );
 
-            return (array) ($result[0] ?? []);
+            return $result[0] ?? [];
         } finally {
             $actorContext->clear();
         }
@@ -339,7 +339,7 @@ class ProjectService
 
         return $project->ratings()
             ->where('rating_status', 'active')
-            ->with('rater:user_id,display_name')
+            ->with('rater')
             ->latest('rating_id')
             ->paginate(20);
     }

@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
-use App\Models\User;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 
 class ChangePasswordController extends Controller
 {
@@ -16,21 +14,46 @@ class ChangePasswordController extends Controller
     {
         $validated = $request->validated();
 
-        DB::transaction(function () use ($request, $validated): void {
-            $user = User::query()->where('user_id', $request->user()->user_id)->lockForUpdate()->firstOrFail();
+        $user = $request->user();
 
-            if ($validated['current_password'] === $validated['password']) {
-                throw ValidationException::withMessages(['password' => 'The new password cannot be the same as the current password.']);
-            }
-            if (! Hash::check($validated['current_password'], $user->password_hash)) {
-                throw ValidationException::withMessages(['current_password' => 'The current password is incorrect.']);
-            }
+        // Verify the current password.
+        $isValidCurrentPassword = Hash::check($validated['current_password'], $user->password_hash);
+        $isSamePassword = $validated['current_password'] === $validated['password'];
 
-            $user->password_hash = Hash::make($validated['password']);
-            $user->save();
-            $user->tokens()->delete();
-        });
+        if ($isSamePassword) {
+            return ApiResponse::error(
+                'The new password cannot be the same as the current password.',
+                422,
+                [
+                    'password' => [
+                        'The new password cannot be the same as the current password.',
+                    ],
+                ],
+            );
+        }
 
-        return response()->json(['message' => 'Password changed successfully. Please log in again.']);
+        if (! $isValidCurrentPassword) {
+            return ApiResponse::error(
+                'The current password is incorrect.',
+                422,
+                [
+                    'current_password' => [
+                        'The current password is incorrect.',
+                    ],
+                ],
+            );
+        }
+
+        // Hash and save the new password.
+        $user->password_hash = Hash::make($validated['password']);
+        $user->save();
+
+        // Revoke all existing Sanctum tokens.
+        $user->tokens()->delete();
+
+        return ApiResponse::success(
+            null,
+            'Password changed successfully. Please log in again.',
+        );
     }
 }

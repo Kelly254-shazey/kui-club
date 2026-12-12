@@ -7,7 +7,6 @@ use App\Models\ProjectIdea;
 use App\Models\Technology;
 use App\Models\Skill;
 use App\Models\User;
-use App\Services\DatabaseActorContext;
 use App\Models\CollaborationRequest;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
@@ -367,11 +366,6 @@ private function findOrCreateSkill(string $name): Skill
         int $ideaId,
         ?string $message
     ): array {
-        $visible = ProjectIdea::query()->where('content_id', $ideaId)
-            ->whereHas('contentItem', fn ($query) => $query->where('lifecycle_status', 'published')->where('visibility', 'public'))
-            ->exists();
-        abort_unless($visible, 404, 'Project idea not found.');
-
         $this->actorContext->set($user);
 
         try {

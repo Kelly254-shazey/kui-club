@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Api\V1\Groups;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Groups\StoreCodingGroupRequest;
-use App\Services\Groups\GroupService;
 use App\Http\Requests\Groups\UpdateCodingGroupRequest;
+use App\Services\Groups\GroupService;
+use App\Support\ApiResponse;
 use Illuminate\Http\Request;
-
 
 class GroupController extends Controller
 {
@@ -17,20 +17,17 @@ class GroupController extends Controller
 
     public function index()
     {
-        return response()->json([
-            'message' => 'Coding groups retrieved successfully.',
-            'data' => $this->groupService->discoverGroups(),
-        ]);
+        return ApiResponse::paginatedPaginator(
+            $this->groupService->discoverGroups(),
+            'Coding groups retrieved successfully.',
+        );
     }
 
     public function show(int $groupId)
     {
         $details = $this->groupService->getPublicGroupDetails($groupId);
 
-        return response()->json([
-            'message' => 'Group details retrieved successfully.',
-            'data' => $details,
-        ]);
+        return ApiResponse::success($details, 'Group details retrieved successfully.');
     }
 
     public function store(StoreCodingGroupRequest $request)
@@ -40,10 +37,7 @@ class GroupController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Coding group created successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Coding group created successfully.', 201);
     }
 
     public function update(UpdateCodingGroupRequest $request,
@@ -55,10 +49,7 @@ class GroupController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Group updated successfully.',
-            'data' => $group
-        ]);
+        return ApiResponse::success($group, 'Group updated successfully.');
     }
 
     public function members(Request $request, int $groupId)
@@ -68,10 +59,9 @@ class GroupController extends Controller
             $groupId
         );
 
-        return response()->json([
-            'message' => 'Group members retrieved successfully.',
-            'data' => $members
-        ]);
+        return ApiResponse::paginatedPaginator(
+            $members,
+            'Group members retrieved successfully.',
+        );
     }
-
 }

@@ -3,14 +3,14 @@
 namespace App\Http\Controllers\Api\V1\Projects;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Projects\StoreProjectRatingRequest;
 use App\Http\Requests\Projects\StoreProjectRequest;
 use App\Http\Requests\Projects\UpdateProjectRequest;
-use App\Http\Requests\Projects\StoreProjectRatingRequest;
 use App\Http\Resources\ProjectResource;
 use App\Services\Projects\ProjectService;
+use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class ProjectController extends Controller
 {
@@ -25,13 +25,10 @@ class ProjectController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Project created successfully.',
-            'data' => $project,
-        ], 201);
+        return ApiResponse::success($project, 'Project created successfully.', 201);
     }
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
@@ -41,7 +38,10 @@ class ProjectController extends Controller
 
         $projects = $this->projectService->listProjects($filters);
 
-        return ProjectResource::collection($projects);
+        return ApiResponse::resource(
+            ProjectResource::collection($projects),
+            'Projects retrieved successfully.',
+        );
     }
 
     public function show(int $id)
@@ -49,12 +49,13 @@ class ProjectController extends Controller
         $project = $this->projectService->findPublishedProject($id);
 
         if (! $project) {
-            return response()->json([
-                'message' => 'Project not found.',
-            ], 404);
+            return ApiResponse::error('Project not found.', 404);
         }
 
-        return new ProjectResource($project);
+        return ApiResponse::resource(
+            new ProjectResource($project),
+            'Project retrieved successfully.',
+        );
     }
 
     public function update(UpdateProjectRequest $request, int $id): JsonResponse
@@ -66,15 +67,13 @@ class ProjectController extends Controller
         );
 
         if (! $project) {
-            return response()->json([
-                'message' => 'Project not found or you are not its owner.',
-            ], 404);
+            return ApiResponse::error('Project not found or you are not its owner.', 404);
         }
 
-        return response()->json([
-            'message' => 'Project updated successfully.',
-            'data' => new ProjectResource($project),
-        ]);
+        return ApiResponse::resource(
+            new ProjectResource($project),
+            'Project updated successfully.',
+        );
     }
 
     public function destroy(
@@ -88,36 +87,32 @@ class ProjectController extends Controller
         );
 
         if (! $deleted) {
-            return response()->json([
-                'message' => 'Project not found or you are not authorized to delete it.',
-            ], 404);
+            return ApiResponse::error('Project not found or you are not authorized to delete it.', 404);
         }
 
-        return response()->json([
-            'message' => 'Project deleted successfully.',
-        ]);
+        return ApiResponse::success(null, 'Project deleted successfully.');
     }
 
-        public function publish(Request $request,int $id,ProjectService $service
-        ): JsonResponse {
+    public function publish(Request $request, int $id, ProjectService $service
+    ): JsonResponse {
         $result = $service->publishProject(
             $request->user(),
             $id
         );
 
-        return response()->json([
-            'message' => 'Project publication request processed successfully.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'project_id' => $result['project']->content_id,
                 'publication_status' => $result['publication']->publication_status ?? null,
             ],
-        ]);
+            'Project publication request processed successfully.',
+        );
     }
 
     public function rate(
-    StoreProjectRatingRequest $request,
-    int $id,
-    ProjectService $service
+        StoreProjectRatingRequest $request,
+        int $id,
+        ProjectService $service
     ): JsonResponse {
         $result = $service->rateProject(
             $request->user(),
@@ -125,10 +120,7 @@ class ProjectController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Project rated successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Project rated successfully.');
     }
 
     public function ratings(
@@ -137,6 +129,6 @@ class ProjectController extends Controller
     ): JsonResponse {
         $ratings = $service->getProjectRatings($id);
 
-        return response()->json($ratings);
+        return ApiResponse::success($ratings, 'Project ratings retrieved successfully.');
     }
 }

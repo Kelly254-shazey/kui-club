@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Membership;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Membership\StoreMembershipCheckoutRequest;
 use App\Services\Membership\MembershipService;
+use App\Support\ApiResponse;
 
 class MembershipController extends Controller
 {
@@ -17,10 +18,10 @@ class MembershipController extends Controller
      */
     public function plans()
     {
-        return response()->json([
-            'message' => 'Membership plans retrieved successfully.',
-            'data' => $this->membershipService->getAvailablePlans(),
-        ]);
+        return ApiResponse::success(
+            $this->membershipService->getAvailablePlans(),
+            'Membership plans retrieved successfully.'
+        );
     }
 
     public function initiateCheckout(
@@ -31,9 +32,6 @@ class MembershipController extends Controller
             $request->validated()
         );
 
-        return response()->json([
-            'message' => 'Membership checkout initiated successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Membership checkout initiated successfully.', 201);
     }
 }

@@ -3,18 +3,17 @@
 namespace App\Http\Controllers\Api\V1\Events;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Services\Events\EventService;
+use App\Http\Requests\Events\EventInviteRequest;
 use App\Http\Requests\Events\EventRequest;
 use App\Http\Requests\Events\EventUpdateRequest;
 use App\Models\Event;
-use App\Http\Requests\Events\EventInviteRequest;
-
+use App\Services\Events\EventService;
+use App\Support\ApiResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class EventController extends Controller
 {
-
     public function __construct(
         private EventService $eventService
     ) {}
@@ -23,21 +22,15 @@ class EventController extends Controller
     {
         $events = $this->eventService->getUpcomingPublicEvents();
 
-        return response()->json([
-            'message' => 'Events retrieved successfully.',
-            'data' => $events,
-        ], 200);
+        return ApiResponse::paginatedPaginator($events, 'Events retrieved successfully.');
     }
 
-    //get a single event details
+    // get a single event details
     public function show(int $eventId)
     {
         $event = $this->eventService->getPublicEventById($eventId);
 
-        return response()->json([
-            'message' => 'Event retrieved successfully.',
-            'data' => $event,
-        ], 200);
+        return ApiResponse::success($event, 'Event retrieved successfully.');
     }
 
     public function store(EventRequest $request)
@@ -49,10 +42,7 @@ class EventController extends Controller
             $validated
         );
 
-        return response()->json([
-            'message' => 'Event created successfully.',
-            'data' => $event,
-        ], 201);
+        return ApiResponse::success($event, 'Event created successfully.', 201);
     }
 
     public function register(Request $request, int $eventId)
@@ -62,10 +52,7 @@ class EventController extends Controller
             $eventId
         );
 
-        return response()->json([
-            'message' => 'Event registration successful.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Event registration successful.', 201);
     }
 
     public function publish(Request $request, int $eventId)
@@ -75,10 +62,7 @@ class EventController extends Controller
             $eventId
         );
 
-        return response()->json([
-            'message' => 'Event published successfully.',
-            'data' => $result,
-        ], 200);
+        return ApiResponse::success($result, 'Event published successfully.');
     }
 
     public function cancel(Request $request, int $eventId)
@@ -93,10 +77,7 @@ class EventController extends Controller
             $validated['reason']
         );
 
-        return response()->json([
-            'message' => 'Event cancelled successfully.',
-            'data' => $result,
-        ], 200);
+        return ApiResponse::success($result, 'Event cancelled successfully.');
     }
 
     public function update(EventUpdateRequest $request, int $eventId)
@@ -120,13 +101,10 @@ class EventController extends Controller
             $validated
         );
 
-        return response()->json([
-            'message' => 'Event updated successfully.',
-            'data' => $event,
-        ], 200);
+        return ApiResponse::success($event, 'Event updated successfully.');
     }
 
-    //Cancel event registration
+    // Cancel event registration
     public function cancelRegistration(Request $request, int $registrationId)
     {
         $result = $this->eventService->cancelEventRegistration(
@@ -134,10 +112,7 @@ class EventController extends Controller
             $registrationId
         );
 
-        return response()->json([
-            'message' => 'Event registration cancelled successfully.',
-            'data' => $result,
-        ], 200);
+        return ApiResponse::success($result, 'Event registration cancelled successfully.');
     }
 
     public function inviteUser(EventInviteRequest $request, int $eventId)
@@ -151,10 +126,7 @@ class EventController extends Controller
             $validated['invitation_message'] ?? null
         );
 
-        return response()->json([
-            'message' => 'Invitation sent successfully.',
-            'data' => $result,
-        ], 201);
+        return ApiResponse::success($result, 'Invitation sent successfully.', 201);
     }
 
     public function respondToInvitation(
@@ -175,44 +147,33 @@ class EventController extends Controller
             $validated['response']
         );
 
-        return response()->json([
-            'message' => 'Invitation response submitted successfully.',
-            'data' => $result,
-        ]);
+        return ApiResponse::success($result, 'Invitation response submitted successfully.');
     }
-    
-    //get received invitations
+
+    // get received invitations
     public function myInvitations(Request $request)
     {
         $invitations = $this->eventService->getReceivedInvitations(
             $request->user()
         );
 
-        return response()->json([
-            'message' => 'Your event invitations retrieved successfully.',
-            'data' => $invitations,
-        ]);
+        return ApiResponse::success($invitations, 'Your event invitations retrieved successfully.');
     }
 
-    //get sent invitations
+    // get sent invitations
     public function sentInvitations(Request $request)
     {
         $invitations = $this->eventService->getSentInvitations(
             $request->user()
         );
 
-        return response()->json([
-            'message' => 'Sent event invitations retrieved successfully.',
-            'data' => $invitations,
-        ]);
+        return ApiResponse::success($invitations, 'Sent event invitations retrieved successfully.');
     }
 
     public function destroy(Request $request, int $eventId)
     {
         $this->eventService->deleteEvent($request->user(), $eventId);
 
-        return response()->json([
-            'message' => 'Event permanently deleted successfully.',
-        ]);
+        return ApiResponse::success(null, 'Event permanently deleted successfully.');
     }
 }
