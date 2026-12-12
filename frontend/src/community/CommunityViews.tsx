@@ -124,7 +124,14 @@ export function ReportView({ user }: { user: KuiUser }) {
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ title: '', description: '', target_type: 'resource', target_id: '' });
-  const reload = () => void communityApi.reports.list(search, 1).then((response) => setItems(itemsFrom(response))).catch((caught) => setError(errorText(caught, 'Unable to load reports.')));
+  const canReviewReports = user.permissions?.includes('moderation.review') ?? false;
+  const reload = () => {
+    if (!canReviewReports) {
+      setItems([]);
+      return;
+    }
+    void communityApi.reports.list(search, 1).then((response) => setItems(itemsFrom(response))).catch((caught) => setError(errorText(caught, 'Unable to load reports.')));
+  };
   useEffect(reload, [search]);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -139,6 +146,7 @@ export function ReportView({ user }: { user: KuiUser }) {
     <button className="workspace-primary-button" onClick={() => setShowForm((value) => !value)}><Plus size={15} />Submit report</button>
     {showForm && <form className="workspace-create-form" onSubmit={submit}><label>Report title<input value={form.title} onChange={(event) => setForm((value) => ({ ...value, title: event.target.value }))} required /></label><label>Details<textarea rows={4} value={form.description} onChange={(event) => setForm((value) => ({ ...value, description: event.target.value }))} required /></label><div className="domain-form-grid"><label>Content type<select value={form.target_type} onChange={(event) => setForm((value) => ({ ...value, target_type: event.target.value }))}><option value="resource">Resource</option><option value="project">Project</option><option value="question">Question</option><option value="forum">Forum thread</option><option value="comment">Comment</option><option value="group">Group</option></select></label><label>Content ID<input value={form.target_id} onChange={(event) => setForm((value) => ({ ...value, target_id: event.target.value }))} required /></label></div><button className="workspace-primary-button">Submit report</button></form>}
     {error && <div className="workspace-api-error">{error}</div>}
+    {!canReviewReports && <p className="workspace-form-hint">Your reports are sent to moderators. The API does not provide a personal report history endpoint.</p>}
     <div className="workspace-card-grid">{items.map((report) => <ReportCard key={report.id} report={report} />)}</div>
   </CommunityShell>;
 }

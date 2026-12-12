@@ -209,7 +209,8 @@ export default function Auth({
           password,
           department,
         });
-        onAuthenticated(fullName);
+        setSuccess('Your account was created. Check your university email and verify it before signing in.');
+        setMode('sent');
       } else {
         if (mode === 'forgot') {
           await authApi.requestPasswordReset(normalizedEmail);

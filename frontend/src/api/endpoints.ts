@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiRequest, apiUpload } from './client';
+import { apiDelete, apiDownload, apiGet, apiPatch, apiPost, apiPut, apiUpload } from './client';
 
 export type UserRole = 'Guest' | 'Student' | 'Trusted' | 'Leader' | 'Admin' | 'Super Admin';
 
@@ -37,10 +37,7 @@ function mapBackendUser(user: BackendUser): KuiUser {
 }
 
 export interface AuthResponse {
-  access?: string;
   access_token?: string;
-  refresh?: string;
-  refresh_token?: string;
   user?: KuiUser;
 }
 
@@ -79,6 +76,7 @@ export interface ResourceRecord extends ApiRecord {
   external_url?: string;
   status?: string;
   owner_id?: number | string;
+  attachment_id?: number | string;
 }
 
 export interface ProjectRecord extends ApiRecord {
@@ -148,8 +146,21 @@ export const authApi = {
     department_id: data.department,
   }),
   me: async () => {
-    const profile = await apiGet<{ user: BackendUser }>('/users/profile');
-    return mapBackendUser(profile.user);
+    const [profile, access] = await Promise.all([
+      apiGet<{ user: BackendUser; department?: { department_name: string } | null }>('/users/profile'),
+      apiGet<{ roles: Array<{ role_key?: string; role_name?: string }>; permissions: Array<{ permission_key: string }> }>('/rbac/my-access'),
+    ]);
+    const roleKeys = access.roles.map((role) => `${role.role_key || ''} ${role.role_name || ''}`.toLowerCase());
+    const role: UserRole = roleKeys.some((value) => value.includes('super')) ? 'Super Admin'
+      : roleKeys.some((value) => value.includes('admin')) ? 'Admin'
+        : roleKeys.some((value) => value.includes('leader')) ? 'Leader'
+          : roleKeys.some((value) => value.includes('trusted')) ? 'Trusted' : 'Student';
+    return {
+      ...mapBackendUser(profile.user),
+      role,
+      department: profile.department?.department_name,
+      permissions: access.permissions.map((permission) => permission.permission_key),
+    };
   },
   approvedDepartments: async () => {
     const departments = await apiGet<Array<{ department_id: number | string; department_code: string; department_name: string }>>('/departments');
@@ -168,23 +179,22 @@ export const collections = {
   resources: {
     list: '/resources/',
     create: '/resources/',
-    upload: '/resources/upload/',
-    itemAction: (id, action) => `/resources/${id}/${action}/`,
+    itemAction: (id, action) => `/resources/${id}/${action}`,
   },
   projects: {
     list: '/projects/',
     create: '/projects/',
-    itemAction: (id, action) => `/projects/${id}/${action}/`,
+    itemAction: (id, action) => `/projects/${id}/${action}`,
   },
-  ideas: { list: '/ideas/', create: '/ideas/', itemAction: (id, action) => `/ideas/${id}/${action}/` },
+  ideas: { list: '/ideas', create: '/ideas', itemAction: (id, action) => `/ideas/${id}/${action}` },
   forums: { list: '/discussions/forum', create: '/discussions/threads', itemAction: (id, action) => `/discussions/threads/${id}/${action}` },
-  groups: { list: '/groups/', create: '/groups/', itemAction: (id, action) => `/groups/${id}/${action}` },
-  events: { list: '/events/', create: '/events/', itemAction: (id, action) => `/events/${id}/${action}/` },
+  groups: { list: '/groups', create: '/groups', itemAction: (id, action) => `/groups/${id}/${action}` },
+  events: { list: '/events', create: '/events', itemAction: (id, action) => `/events/${id}/${action}` },
   notifications: {
-    list: '/notifications/',
+    list: '/notifications',
     itemAction: (id, action) => `/notifications/${id}/${action}/`,
   },
-  reports: { list: '/reports/', create: '/reports/' },
+  reports: { list: '/moderation/reports', create: '/moderation/content-reports' },
 } satisfies Record<string, ApiCollection>;
 
 export const membershipApi = {
@@ -192,11 +202,8 @@ export const membershipApi = {
     const plans = await apiGet<Array<{ membership_plan_id: number | string; plan_name: string; description?: string; price_amount?: number; currency?: string }>>('/membership/plans');
     return plans.map((plan) => ({ ...plan, id: plan.membership_plan_id, name: plan.plan_name, price: plan.price_amount }));
   },
-  status: () => apiGet<ApiRecord>('/membership/status/'),
-  checkout: (planId: string | number) =>
-    apiPost<{ checkout_url: string }>('/payments/checkout/', { plan_id: planId }),
-  verify: (reference: string) =>
-    apiGet<ApiRecord>(`/payments/verify/?reference=${encodeURIComponent(reference)}`),
+  checkout: (planId: string | number, phoneNumber: string) =>
+    apiPost<{ checkout_url?: string }>('/membership/checkout', { membership_plan_id: planId, idempotency_key: crypto.randomUUID(), phone_number: phoneNumber }),
 };
 
 export const profileApi = {
@@ -207,19 +214,31 @@ export const profileApi = {
 };
 
 export const adminApi = {
-  dashboard: () => apiGet<ApiRecord>('/admin/dashboard/'),
-  users: () => apiGet<CollectionResponse<ApiRecord>>('/admin/users/'),
-  grantRole: (userId: string | number, role: UserRole) =>
-    apiPost<void>(`/admin/users/${userId}/roles/`, { role }),
+  dashboard: () => apiGet<ApiRecord>('/admin/dashboard'),
+  users: async () => {
+    const users = await apiGet<Array<Record<string, unknown>>>('/users');
+    return users.map((user) => ({
+      ...user,
+      id: (user.user_id || user.id) as string | number,
+      name: String(user.display_name || [user.first_name, user.last_name].filter(Boolean).join(' ')),
+    } as ApiRecord));
+  },
+  grantRole: (userId: string | number, roleKey: string) =>
+    apiPost<void>('/rbac/assign-role', { user_id: userId, role_key: roleKey }),
   approveDepartment: (departmentId: string | number) =>
-    apiPost<void>(`/admin/departments/${departmentId}/approve/`),
-  departments: () => apiGet<CollectionResponse<ApiRecord>>('/admin/departments/'),
-  reports: () => apiGet<CollectionResponse<ApiRecord>>('/admin/reports/'),
-  auditLogs: () => apiGet<CollectionResponse<ApiRecord>>('/admin/audit-logs/'),
-  moderate: (reportId: string | number, decision: string) =>
-    apiPost<void>(`/admin/reports/${reportId}/decision/`, { decision }),
-  reconcilePayments: () =>
-    apiPost<void>('/admin/payments/reconcile/', {}),
+    apiPatch<void>(`/admin/departments/${departmentId}/status`, { is_active: true }),
+  departments: async () => {
+    const departments = await apiGet<Array<Record<string, unknown>>>('/admin/departments');
+    return departments.map((department) => ({
+      ...department,
+      id: (department.department_id || department.id) as string | number,
+      name: String(department.department_name || department.name || ''),
+      status: department.is_active ? 'Active' : 'Inactive',
+    } as ApiRecord));
+  },
+  reports: () => apiGet<CollectionResponse<ApiRecord>>('/moderation/reports'),
+  moderate: (contentId: string | number, reportId: string | number, decision: 'restrict' | 'remove' | 'restore') =>
+    apiPost<void>('/moderation/actions', { content_id: contentId, report_id: reportId, action: decision }),
 };
 
 export const communityApi = {
@@ -242,20 +261,37 @@ export const communityApi = {
       apiPost<ApiRecord>(`/discussions/threads/${id}/posts`, { post_body: body }),
   },
   groups: {
-    list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/groups/', search, page)),
-    create: (data: { title: string; description: string; technologies: string[]; capacity: number }) =>
-      apiPost<ApiRecord>('/groups/', data),
+    list: async (search: string, page: number) => {
+      const response = await apiGet<CollectionResponse<Record<string, unknown>>>(collectionUrl('/groups', search, page));
+      const map = (group: Record<string, unknown>): ApiRecord => ({
+        ...group,
+        id: (group.group_id || group.id) as string | number,
+        title: String(group.group_name || group.name || ''),
+        description: String(group.description || group.objective || ''),
+      });
+      return Array.isArray(response) ? response.map(map) : { ...response, results: response.results.map(map) };
+    },
+    create: (data: { title: string; description: string; technologies: string[]; capacity: number }) => {
+      const slug = `${data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`;
+      return apiPost<ApiRecord>('/groups', {
+        group_name: data.title,
+        slug,
+        objective: data.description,
+        description: data.description,
+        team_size_limit: data.capacity,
+        visibility: 'public',
+      });
+    },
     join: (id: number | string, message: string) =>
       apiPost<ApiRecord>(`/groups/${id}/join-requests`, { message }),
   },
   events: {
     list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/events/', search, page)),
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/events', search, page)),
     create: (data: { title: string; description: string; category: string; date: string; time: string; location: string }) =>
-      apiPost<ApiRecord>('/events/', data),
+      apiPost<ApiRecord>('/events', data),
     update: (id: number | string, data: Partial<{ title: string; description: string; category: string; date: string; time: string; location: string; status: string }>) =>
-      apiRequest<ApiRecord>(`/events/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+      apiPut<ApiRecord>(`/events/${id}`, data),
     register: (id: number | string) =>
       apiPost<ApiRecord>(`/events/${id}/register`, {}),
     cancelRegistration: (registrationId: number | string) =>
@@ -263,20 +299,20 @@ export const communityApi = {
   },
   reports: {
     list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/reports/', search, page)),
-    create: (data: { title: string; description: string; target_type: string; target_id: string | number }) =>
-      apiPost<ApiRecord>('/reports/', data),
+      apiGet<CollectionResponse<ApiRecord>>(collectionUrl('/moderation/reports', search, page)),
+    create: (data: { title?: string; description?: string; target_type?: string; target_id: string | number; content_id?: string | number; reason_code?: string; details?: string }) =>
+      apiPost<ApiRecord>('/moderation/content-reports', { content_id: data.content_id ?? data.target_id, reason_code: data.reason_code ?? 'other', details: data.details ?? data.description }),
     appeals: (reportId: number | string) =>
-      apiGet<CollectionResponse<ApiRecord>>(`/reports/${reportId}/appeals/`),
+      apiGet<CollectionResponse<ApiRecord>>(`/moderation/reports/${reportId}`),
     appeal: (reportId: number | string, reason: string) =>
-      apiPost<ApiRecord>(`/reports/${reportId}/appeals/`, { reason }),
+      apiPost<ApiRecord>('/moderation/appeals', { report_id: reportId, reason }),
   },
 };
 
 export const leaderApi = {
-  joinRequests: () => apiGet<CollectionResponse<ApiRecord>>('/groups/join-requests/'),
+  joinRequests: (groupId: string | number) => apiGet<CollectionResponse<ApiRecord>>(`/groups/${groupId}/join-requests`),
   reviewJoinRequest: (requestId: string | number, decision: 'approve' | 'reject') =>
-    apiPost<void>(`/groups/join-requests/${requestId}/${decision}/`),
+    apiPatch<void>(`/groups/join-requests/${requestId}/review`, { decision: decision === 'approve' ? 'accept' : 'reject' }),
 };
 
 export const recordApi = {
@@ -294,76 +330,98 @@ export const recordApi = {
     return apiPost<ApiRecord>(collection.itemAction(id, action), body);
   },
   markAllRead: () => apiPost<void>('/notifications/read-all/'),
-  markRead: (id: number | string) => apiPatch<void>(`/notifications/${id}/`, { is_read: true }),
+  markRead: async (_id: number | string) => { throw new Error('The API currently supports marking all notifications as read.'); },
   delete: (path: string) => apiDelete(path),
 };
 
 export const domainAApi = {
   resources: {
-    list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ResourceRecord>>(collectionUrl('/resources/', search, page)),
-    create: (data: {
-      title: string;
-      description: string;
-      category: string;
-      course: string;
-      external_url: string;
-    }) => apiPost<ResourceRecord>('/resources/', data),
-    upload: (data: FormData) => apiUpload<ResourceRecord>('/resources/upload/', data),
-    download: (id: number | string) =>
-      apiGet<{ download_url: string }>(`/resources/${id}/download/`),
-    report: (id: number | string, reason: string, details: string) =>
-      apiPost<void>(`/resources/${id}/report/`, { reason, details }),
-  },
-  projects: {
-    list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ProjectRecord>>(collectionUrl('/projects/', search, page)),
-    create: (data: {
-      title: string;
-      description: string;
-      technologies: string[];
-      code_url: string;
-      demo_url: string;
-    }, screenshot?: File) => {
-      if (!screenshot) return apiPost<ProjectRecord>('/projects/', data);
+    categories: () => apiGet<Array<{ category_id: number; category_name: string }>>('/resources/categories'),
+    list: async (search: string, page: number) => {
+      const response = await apiGet<CollectionResponse<Record<string, unknown>>>(collectionUrl('/resources/', search, page));
+      const map = (resource: Record<string, unknown>): ResourceRecord => {
+        const category = resource.category as { category_name?: string } | null;
+        const course = resource.course_unit as { unit_name?: string; course_code?: string } | null;
+        const versions = resource.versions as Array<{ attachment?: { attachment_id?: number | string; original_filename?: string; byte_size?: number; mime_type?: string } | null }> | undefined;
+        const attachment = versions?.find((version) => version.attachment?.attachment_id)?.attachment;
+        return {
+          ...resource,
+          id: (resource.content_id || resource.id) as number | string,
+          title: String(resource.title || ''),
+          category: category?.category_name,
+          course: course ? `${course.course_code || ''} ${course.unit_name || ''}`.trim() : undefined,
+          file_name: attachment?.original_filename,
+          file_size: attachment?.byte_size,
+          file_type: attachment?.mime_type,
+          attachment_id: attachment?.attachment_id,
+        } as ResourceRecord;
+      };
+      if (Array.isArray(response)) return response.map(map);
+      return { ...response, results: response.results.map(map) };
+    },
+    create: (data: { title: string; description: string; category: string; course: string; external_url: string; resource_type?: string }) => {
       const form = new FormData();
       form.append('title', data.title);
       form.append('description', data.description);
-      form.append('technologies', JSON.stringify(data.technologies));
-      form.append('code_url', data.code_url);
-      form.append('demo_url', data.demo_url);
-      form.append('screenshot', screenshot);
-      return apiUpload<ProjectRecord>('/projects/', form);
+      form.append('category_id', data.category);
+      form.append('resource_type', data.resource_type || 'other');
+      form.append('sharing_policy', 'author_owned');
+      form.append('external_url', data.external_url);
+      return apiUpload<ResourceRecord>('/resources', form);
+    },
+    upload: (data: FormData) => apiUpload<ResourceRecord>('/resources', data),
+  download: async (id: number | string) => {
+    const resource = await apiGet<{ versions?: Array<{ attachment?: { attachment_id?: number | string } | null }> }>(`/resources/${id}`);
+    const attachmentId = resource.versions?.find((version) => version.attachment?.attachment_id)?.attachment?.attachment_id;
+    if (!attachmentId) throw new Error('This resource has no downloadable attachment.');
+    return apiDownload(`/resources/${id}/download/${attachmentId}`);
+  },
+    report: (id: number | string, reason: string, details: string) =>
+      apiPost<void>('/moderation/content-reports', { content_id: id, reason_code: reason, details }),
+  },
+  projects: {
+    list: (search: string, page: number) =>
+      apiGet<CollectionResponse<ProjectRecord>>(collectionUrl('/projects', search, page)),
+    create: (data: {
+      project_title: string;
+      short_description?: string;
+      full_description?: string;
+      technologies: string[];
+      source_code_url?: string;
+      demonstration_url?: string;
+    }, screenshot?: File) => {
+      if (screenshot) throw new Error('Project media must be uploaded using the project media endpoint after creating the project.');
+      return apiPost<ProjectRecord>('/projects', data);
     },
     update: (id: number | string, data: {
-      title: string;
-      description: string;
+      project_title: string;
+      short_description?: string;
+      full_description?: string;
       technologies: string[];
-      code_url: string;
-      demo_url: string;
-    }) => apiPatch<ProjectRecord>(`/projects/${id}/`, data),
+      source_code_url?: string;
+      demonstration_url?: string;
+    }) => apiPut<ProjectRecord>(`/projects/${id}`, data),
     rate: (id: number | string, value: number) =>
-      apiPost<ProjectRecord>(`/projects/${id}/rate/`, { value }),
+      apiPost<ProjectRecord>(`/projects/${id}/ratings`, { score: value }),
     comments: (id: number | string) =>
-      apiGet<CollectionResponse<ProjectComment>>(`/projects/${id}/comments/`),
+      apiGet<CollectionResponse<ProjectComment>>(`/projects/${id}/comments`),
     addComment: (id: number | string, body: string) =>
-      apiPost<ProjectComment>(`/projects/${id}/comments/`, { body }),
+      apiPost<ProjectComment>(`/projects/${id}/comments`, { body }),
   },
   ideas: {
     list: (search: string, page: number) =>
-      apiGet<CollectionResponse<ProjectIdea>>(collectionUrl('/ideas/', search, page)),
+      apiGet<CollectionResponse<ProjectIdea>>(collectionUrl('/ideas', search, page)),
     create: (data: {
-      title: string;
-      problem: string;
-      solution: string;
-      required_skills: string[];
-      invited_emails: string[];
-    }) => apiPost<ProjectIdea>('/ideas/', data),
+      idea_title: string;
+      problem_statement: string;
+      proposed_solution: string;
+      skills?: Array<{ skill_name: string; required_level?: string }>;
+    }) => apiPost<ProjectIdea>('/ideas', data),
     requestCollaboration: (id: number | string, message: string) =>
-      apiPost<CollaborationRequest>(`/ideas/${id}/collaborate/`, { message }),
+      apiPost<CollaborationRequest>(`/ideas/${id}/request-collaboration`, { request_message: message }),
     requests: (id: number | string) =>
-      apiGet<CollectionResponse<CollaborationRequest>>(`/ideas/${id}/collaboration-requests/`),
-    decideRequest: (ideaId: number | string, requestId: number | string, decision: 'approve' | 'reject') =>
-      apiPost<void>(`/ideas/${ideaId}/collaboration-requests/${requestId}/decision/`, { decision }),
+      apiGet<CollectionResponse<CollaborationRequest>>(`/ideas/${id}/collaboration-requests`),
+    decideRequest: (_ideaId: number | string, requestId: number | string, decision: 'approve' | 'reject') =>
+      apiPut<void>(`/ideas/collaboration-requests/${requestId}`, { decision: decision === 'approve' ? 'accept' : 'reject' }),
   },
 };

@@ -12,8 +12,7 @@ import { useDomainPage } from './useDomainPage';
 import { claimStarterIdea, createProjectIdea, decideProjectRequest, requestProjectCollaboration, useProjectIdeas, useProjectNotices, type LocalProjectIdea } from './projectIdeasStore';
 import { addShowcaseComment, claimStarterProject, createShowcaseProject, rateShowcaseProject, updateShowcaseProject, useShowcaseProjects, type LocalShowcaseProject } from './projectShowcaseStore';
 
-const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
-const resourceExtensions = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx', 'mp4', 'png', 'jpg', 'jpeg', 'webp']);
+const resourceExtensions = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'mp4']);
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp']);
 
 function text(value: unknown, fallback = ''): string {
@@ -40,7 +39,8 @@ function safeHttpUrl(value: unknown): string {
 function validateFile(file: File, extensions: Set<string>): string | null {
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
   if (!extensions.has(extension)) return 'This file type is not supported.';
-  if (file.size > MAX_UPLOAD_BYTES) return 'Files must be 25 MB or smaller.';
+  const maxBytes = extension === 'mp4' ? 100 * 1024 * 1024 : imageExtensions.has(extension) ? 25 * 1024 * 1024 : 20 * 1024 * 1024;
+  if (file.size > maxBytes) return extension === 'mp4' ? 'MP4 files must be 100 MB or smaller.' : 'Files must be 20 MB or smaller.';
   return null;
 }
 
@@ -113,7 +113,9 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('Lecture notes');
+  const [category, setCategory] = useState('');
+  const [resourceType, setResourceType] = useState('lecture_note');
+  const [categories, setCategories] = useState<Array<{ category_id: number; category_name: string }>>([]);
   const [course, setCourse] = useState('');
   const [externalUrl, setExternalUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -122,6 +124,10 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
   const [error, setError] = useState('');
   const searchTerm = [query, search].filter(Boolean).join(' ').trim();
   const list = useDomainPage<ResourceRecord>(domainAApi.resources.list, searchTerm, page);
+
+  useEffect(() => {
+    void domainAApi.resources.categories().then(setCategories).catch((caught) => setError(messageOf(caught, 'Unable to load resource categories.')));
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -141,14 +147,15 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
         const data = new FormData();
         data.append('title', title.trim());
         data.append('description', description.trim());
-        data.append('category', category);
-        data.append('course', course.trim());
+        data.append('category_id', category);
+        data.append('resource_type', resourceType);
+        data.append('sharing_policy', 'author_owned');
         if (safeExternalUrl) data.append('external_url', safeExternalUrl);
         data.append('file', file);
         await domainAApi.resources.upload(data);
       } else {
         await domainAApi.resources.create({
-          title: title.trim(), description: description.trim(), category, course: course.trim(), external_url: safeExternalUrl,
+          title: title.trim(), description: description.trim(), category, course: course.trim(), external_url: safeExternalUrl, resource_type: resourceType,
         });
       }
       setTitle('');
@@ -170,10 +177,8 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
     setNotice('');
     setError('');
     try {
-      const { download_url } = await domainAApi.resources.download(resource.id);
-      const url = safeHttpUrl(download_url);
-      if (!url) throw new Error('The API did not return a valid secure download link.');
-      window.location.assign(url);
+      const downloadUrl = await domainAApi.resources.download(resource.id);
+      window.location.assign(downloadUrl);
     } catch (caught) {
       setError(messageOf(caught, 'Unable to download this resource.'));
     }
@@ -196,12 +201,13 @@ export function ResourceLibraryView({ query, user }: { query: string; user: KuiU
       <div className="domain-form-title"><h3>Share learning material</h3><span>Files above 25 MB are rejected before upload.</span></div>
       <div className="domain-form-grid">
         <label>Resource title<input value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={160} /></label>
-        <label>Resource type<select value={category} onChange={(event) => setCategory(event.target.value)}><option>Lecture notes</option><option>Past papers</option><option>Journals</option><option>Tutorials</option><option>Practicals</option><option>Video tutorial</option></select></label>
+        <label>Category<select value={category} onChange={(event) => setCategory(event.target.value)} required><option value="">Choose a category</option>{categories.map((item) => <option key={item.category_id} value={item.category_id}>{item.category_name}</option>)}</select></label>
+        <label>Resource type<select value={resourceType} onChange={(event) => setResourceType(event.target.value)}><option value="lecture_note">Lecture note</option><option value="past_paper">Past paper</option><option value="journal">Journal</option><option value="tutorial">Tutorial</option><option value="practical">Practical</option><option value="video_tutorial">Video tutorial</option><option value="reference">Reference</option><option value="other">Other</option></select></label>
         <label>Course / subject<input value={course} onChange={(event) => setCourse(event.target.value)} placeholder="e.g. Data Structures" /></label>
         <label>Video or practical link (optional)<input type="url" value={externalUrl} onChange={(event) => setExternalUrl(event.target.value)} placeholder="https://…" /></label>
       </div>
       <label>Description<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={2000} /></label>
-      <label>Upload file (optional)<input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.png,.jpg,.jpeg,.webp" onChange={(event) => setFile(event.target.files?.[0] || null)} /><small>Accepted: PDF, Word, PowerPoint, MP4 and common image formats · 25 MB max.</small></label>
+      <label>Upload file (optional)<input type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.mp4" onChange={(event) => setFile(event.target.files?.[0] || null)} /><small>Accepted: PDF, Word, PowerPoint, Excel or MP4 · 20 MB max (100 MB for MP4).</small></label>
       {file && <p className="domain-selected-file"><FileText size={15} />{file.name} · {fileSize(file.size)}</p>}
       <div><button className="workspace-secondary-button" type="button" onClick={() => setShowForm(false)}>Cancel</button><button className="workspace-primary-button" disabled={submitting}>{submitting ? 'Sending to KUI API…' : 'Submit resource'}</button></div>
     </form>}
@@ -223,7 +229,7 @@ function ResourceCard({
   onNotice: (message: string) => void;
 }) {
   const [reportOpen, setReportOpen] = useState(false);
-  const [reason, setReason] = useState('Copyright or ownership concern');
+  const [reason, setReason] = useState('copyright');
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
   const report = async (event: FormEvent) => {
@@ -259,7 +265,7 @@ function ResourceCard({
       <button className="domain-report-button" type="button" onClick={() => setReportOpen((value) => !value)}><ShieldAlert size={13} />Report</button>
     </div>
     {reportOpen && <form className="domain-inline-form" onSubmit={(event) => void report(event)}>
-      <label>Reason<select value={reason} onChange={(event) => setReason(event.target.value)}><option>Copyright or ownership concern</option><option>Incorrect or outdated material</option><option>Unsafe or inappropriate content</option><option>Other</option></select></label>
+      <label>Reason<select value={reason} onChange={(event) => setReason(event.target.value)}><option value="copyright">Copyright or ownership concern</option><option value="incorrect_material">Incorrect or outdated material</option><option value="unsafe_file">Unsafe or inappropriate content</option><option value="spam">Spam</option><option value="misinformation">Misinformation</option><option value="harassment">Harassment</option><option value="personal_data">Personal data</option><option value="duplicate">Duplicate</option><option value="other">Other</option></select></label>
       <label>Details<textarea value={details} onChange={(event) => setDetails(event.target.value)} rows={2} required maxLength={1000} /></label>
       <div><button type="button" className="workspace-secondary-button" onClick={() => setReportOpen(false)}>Cancel</button><button className="workspace-primary-button" disabled={busy}>{busy ? 'Sending…' : 'Send report'}</button></div>
     </form>}

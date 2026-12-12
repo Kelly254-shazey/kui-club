@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ApiError, clearTokens, hasAccessToken, saveTokens } from '../api/client';
 import { authApi, type AuthResponse, type KuiUser } from '../api/endpoints';
+import { apiPost } from '../api/client';
 
 interface AuthContextValue {
   user: KuiUser | null;
@@ -14,9 +15,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function applyAuthResponse(response: AuthResponse) {
-  const access = response.access || response.access_token;
-  const refresh = response.refresh || response.refresh_token;
-  if (access) saveTokens(access, refresh);
+  const access = response.access_token;
+  if (access) saveTokens(access);
   return response.user;
 }
 
@@ -55,9 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const finishAuthentication = useCallback(async (response: AuthResponse) => {
-    const returnedUser = applyAuthResponse(response);
+    applyAuthResponse(response);
     if (!hasAccessToken()) throw new Error('The API did not return an access token.');
-    setUser(returnedUser || await authApi.me());
+    setUser(await authApi.me());
   }, []);
 
   const login = useCallback(async (registrationNumber: string, password: string) => {
@@ -73,15 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     department: string;
   }) => {
-    const response = await authApi.register(data);
-    if (response.access || response.access_token) {
-      await finishAuthentication(response);
-      return;
-    }
-    await login(data.registration_number, data.password);
-  }, [finishAuthentication, login]);
+    await authApi.register(data);
+  }, []);
 
   const logout = useCallback(() => {
+    if (hasAccessToken()) void apiPost('/auth/logout').catch(() => undefined);
     clearTokens();
     setUser(null);
   }, []);

@@ -231,10 +231,8 @@ function PublicResourceCatalog() {
   const download = async (item: ResourceRecord) => {
     setActionError('');
     try {
-      const { download_url } = await domainAApi.resources.download(item.id);
-      const url = new URL(download_url);
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('The API returned an invalid download link.');
-      window.location.assign(url.toString());
+      const downloadUrl = await domainAApi.resources.download(item.id);
+      window.location.assign(downloadUrl);
     } catch (caught) {
       setActionError(caught instanceof Error ? caught.message : 'Unable to download this resource.');
     }

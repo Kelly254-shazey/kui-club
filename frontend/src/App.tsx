@@ -274,13 +274,6 @@ function CollectionView({ page, query }: { page: WorkspacePage; query: string })
       <h3>{String(item.title || item.name || 'KUI community update')}</h3><p>{String(item.description || 'Details will be shared soon.')}</p>
       <div className="record-tags">{(item.tags || []).map((tag) => <span key={tag}>{tag}</span>)}</div>
       <div className="record-actions"><small>{String(item.author || item.created_at || '')}</small>
-        {page === 'groups' && <button onClick={() => void recordApi.action(collection, item.id, 'join').then(() => setNotice('Join request submitted.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Join request failed.'))}>Request to join <ArrowUpRight size={14} /></button>}
-        {page === 'events' && <button onClick={() => void recordApi.action(collection, item.id, 'register').then(() => setNotice('Event registration submitted.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Registration failed.'))}>Register <ArrowUpRight size={14} /></button>}
-        {page === 'projects' && <button onClick={() => void recordApi.action(collection, item.id, 'rate').then(() => setNotice('Rating saved.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Rating failed.'))}>Rate project <ArrowUpRight size={14} /></button>}
-        {page === 'ideas' && <button onClick={() => void recordApi.action(collection, item.id, 'collaborate').then(() => setNotice('Collaboration request sent.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Request failed.'))}>Request collaboration <ArrowUpRight size={14} /></button>}
-        {page === 'forums' && <button onClick={() => void recordApi.action(collection, item.id, 'replies').then(() => setNotice('Reply submitted.')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to submit your reply.'))}>Reply to thread <ArrowUpRight size={14} /></button>}
-        {page === 'notifications' && <button onClick={() => void recordApi.markRead(item.id).then(reload).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to update notification.'))}>Mark read <ArrowUpRight size={14} /></button>}
-        {page === 'library' && <button onClick={() => void apiGet<{ download_url: string }>(`/resources/${item.id}/download/`).then(({ download_url }) => window.open(download_url, '_blank', 'noopener,noreferrer')).catch((caught) => setNotice(caught instanceof Error ? caught.message : 'Unable to download resource.'))}><Download size={14} /> Download</button>}
       </div>
     </article>)}</div>}
   </section>;
@@ -288,27 +281,23 @@ function CollectionView({ page, query }: { page: WorkspacePage; query: string })
 
 function MembershipView() {
   const [plans, setPlans] = useState<ApiRecord[]>([]);
-  const [status, setStatus] = useState<ApiRecord | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    void Promise.all([membershipApi.plans(), membershipApi.status()])
-      .then(([nextPlans, nextStatus]) => {
+    void membershipApi.plans()
+      .then((nextPlans) => {
         setPlans(Array.isArray(nextPlans) ? nextPlans : []);
-        setStatus(nextStatus);
       }).catch((caught: unknown) => setError(caught instanceof ApiError ? caught.message : 'Unable to load membership information.'));
   }, []);
   const checkout = async (id: string | number) => {
     try {
-      const { checkout_url } = await membershipApi.checkout(id);
+      const phoneNumber = window.prompt('Enter the phone number to use for payment (for example, 07XXXXXXXX):');
+      if (!phoneNumber) return;
+      const { checkout_url } = await membershipApi.checkout(id, phoneNumber);
       if (!checkout_url) throw new Error('The API did not return a checkout URL.');
       window.location.assign(checkout_url);
     } catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to start checkout.'); }
   };
-  const callbackRef = new URLSearchParams(window.location.search).get('reference');
-  useEffect(() => {
-    if (callbackRef) void membershipApi.verify(callbackRef).then(setStatus).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to verify payment.'));
-  }, [callbackRef]);
-  return <section className="workspace-module"><div className="workspace-membership-banner"><div><span className="workspace-eyebrow">SERVER-VERIFIED STATUS</span><h2>{String(status?.status || 'Checking membership')}</h2><p>Membership access is activated only after the backend verifies the payment.</p></div><GraduationCap size={42} /></div>{error && <div className="workspace-api-error">{error}</div>}<div className="workspace-card-grid">{plans.map((plan) => <article className="workspace-record-card" key={plan.id}><span className="record-type">MEMBERSHIP PLAN</span><h3>{String(plan.name || plan.title || 'Plan')}</h3><p>{String(plan.description || '')}</p><strong>{String(plan.price || '')}</strong><button className="workspace-primary-button" onClick={() => void checkout(plan.id)}>Continue to secure checkout <ArrowUpRight size={15} /></button></article>)}</div></section>;
+  return <section className="workspace-module"><div className="workspace-membership-banner"><div><span className="workspace-eyebrow">MEMBERSHIP PLANS</span><h2>Choose your membership</h2><p>Payment status is confirmed through your membership provider.</p></div><GraduationCap size={42} /></div>{error && <div className="workspace-api-error">{error}</div>}<div className="workspace-card-grid">{plans.map((plan) => <article className="workspace-record-card" key={plan.id}><span className="record-type">MEMBERSHIP PLAN</span><h3>{String(plan.name || plan.title || 'Plan')}</h3><p>{String(plan.description || '')}</p><strong>{String(plan.price || '')}</strong><button className="workspace-primary-button" onClick={() => void checkout(plan.id)}>Continue to secure checkout <ArrowUpRight size={15} /></button></article>)}</div></section>;
 }
 
 function ProfileView({ user }: { user: KuiUser }) {
@@ -324,17 +313,15 @@ function ProfileView({ user }: { user: KuiUser }) {
 }
 
 function AdminView() {
-  const [logs, setLogs] = useState<ApiRecord[]>([]);
   const [users, setUsers] = useState<ApiRecord[]>([]);
   const [departments, setDepartments] = useState<ApiRecord[]>([]);
   const [reports, setReports] = useState<ApiRecord[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
-    void Promise.all([adminApi.auditLogs(), adminApi.users(), adminApi.departments(), adminApi.reports()])
-      .then(([audit, directory, approvedDepartments, moderationReports]) => {
-        setLogs(Array.isArray(audit) ? audit : audit.results);
-        setUsers(Array.isArray(directory) ? directory : directory.results);
-        setDepartments(Array.isArray(approvedDepartments) ? approvedDepartments : approvedDepartments.results);
+    void Promise.all([adminApi.users(), adminApi.departments(), adminApi.reports()])
+      .then(([directory, approvedDepartments, moderationReports]) => {
+        setUsers(directory);
+        setDepartments(approvedDepartments);
         setReports(Array.isArray(moderationReports) ? moderationReports : moderationReports.results);
       }).catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to load admin data.'));
   }, []);
@@ -344,26 +331,24 @@ function AdminView() {
     catch (caught) { setError(caught instanceof Error ? caught.message : 'The administrative action failed.'); }
   };
   return <section className="workspace-module"><span className="workspace-eyebrow">ADMIN / SUPER ADMIN</span>{error && <div className="workspace-api-error">{error}</div>}{notice && <p className="workspace-notice">{notice}</p>}
-    <h2>Role assignments</h2><div className="workspace-card-grid">{users.map((user) => <article className="workspace-record-card" key={user.id}><h3>{String(user.name || user.email || user.id)}</h3><p>{String(user.role || 'Student')}</p><select aria-label={`Role for ${user.name || user.id}`} defaultValue={String(user.role || 'Student')} onChange={(event) => void adminApi.grantRole(user.id, event.target.value as UserRole).catch((caught) => setError(caught instanceof Error ? caught.message : 'Role update failed.'))}><option>Student</option><option>Trusted</option><option>Leader</option><option>Admin</option><option>Super Admin</option></select></article>)}</div>
+    <h2>Role assignments</h2><div className="workspace-card-grid">{users.map((user) => <article className="workspace-record-card" key={user.id}><h3>{String(user.name || user.email || user.id)}</h3><p>{String(user.role || 'Student')}</p><select aria-label={`Role for ${user.name || user.id}`} defaultValue="" onChange={(event) => void adminApi.grantRole(user.id, event.target.value).catch((caught) => setError(caught instanceof Error ? caught.message : 'Role update failed.'))}><option value="" disabled>Select role</option><option value="student">Student</option><option value="trusted_contributor">Trusted</option><option value="group_leader">Leader</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></article>)}</div>
     <h2>Department approvals</h2><div className="workspace-card-grid">{departments.map((department) => <article className="workspace-record-card" key={department.id}><h3>{String(department.name || department.title || 'Department')}</h3><p>{String(department.status || 'Awaiting approval')}</p><button className="workspace-secondary-button" onClick={() => void perform(() => adminApi.approveDepartment(department.id), 'Department approved.')}>Approve department</button></article>)}</div>
-    <h2>Reports & moderation</h2><div className="workspace-card-grid">{reports.map((report) => <article className="workspace-record-card" key={report.id}><h3>{String(report.title || 'Reported content')}</h3><p>{String(report.description || report.reason || '')}</p><div className="record-actions"><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restrict'), 'Report restricted.')}>Restrict</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'remove'), 'Report removed.')}>Remove</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'restore'), 'Report decision restored.')}>Restore</button><button onClick={() => void perform(() => adminApi.moderate(report.id, 'dismiss'), 'Report dismissed.')}>Dismiss</button></div></article>)}</div>
-    <h2>Payment operations</h2><button className="workspace-primary-button" onClick={() => void perform(() => adminApi.reconcilePayments(), 'Payment reconciliation started.')}>Reconcile pending payments</button>
-    <h2>Audit log</h2><div className="workspace-audit-list">{logs.map((entry) => <div key={entry.id}><b>{String(entry.action || entry.title || 'Administrative action')}</b><small>{String(entry.created_at || '')}</small></div>)}</div>
+    <h2>Reports & moderation</h2><div className="workspace-card-grid">{reports.map((report) => <article className="workspace-record-card" key={report.id}><h3>{String(report.title || 'Reported content')}</h3><p>{String(report.description || report.reason || '')}</p><div className="record-actions"><button onClick={() => void perform(() => adminApi.moderate(String(report.content_id || ''), report.id, 'restrict'), 'Report restricted.')}>Restrict</button><button onClick={() => void perform(() => adminApi.moderate(String(report.content_id || ''), report.id, 'remove'), 'Report removed.')}>Remove</button><button onClick={() => void perform(() => adminApi.moderate(String(report.content_id || ''), report.id, 'restore'), 'Report decision restored.')}>Restore</button></div></article>)}</div>
   </section>;
 }
 
 function GroupReviewPanel() {
   const [requests, setRequests] = useState<ApiRecord[]>([]);
   const [error, setError] = useState('');
-  const reload = () => leaderApi.joinRequests()
+  const [groupId, setGroupId] = useState('');
+  const reload = () => groupId.trim() ? leaderApi.joinRequests(groupId.trim())
     .then((response) => setRequests(Array.isArray(response) ? response : response.results))
-    .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to load group join requests.'));
-  useEffect(() => { void reload(); }, []);
+    .catch((caught: unknown) => setError(caught instanceof Error ? caught.message : 'Unable to load group join requests.')) : Promise.resolve();
   const review = async (id: string | number, decision: 'approve' | 'reject') => {
     try { await leaderApi.reviewJoinRequest(id, decision); await reload(); }
     catch (caught) { setError(caught instanceof Error ? caught.message : 'Unable to review this request.'); }
   };
-  return <section className="workspace-module"><span className="workspace-eyebrow">LEADER WORKSPACE</span><h2>Group join requests</h2>{error && <div className="workspace-api-error">{error}</div>}{requests.length ? <div className="workspace-card-grid">{requests.map((request) => <article className="workspace-record-card" key={request.id}><h3>{String(request.user_name || request.name || 'Student')}</h3><p>{String(request.message || request.group_name || 'Join request')}</p><div className="record-actions"><button onClick={() => void review(request.id, 'approve')}>Approve</button><button onClick={() => void review(request.id, 'reject')}>Decline</button></div></article>)}</div> : !error && <div className="workspace-empty">No pending join requests.</div>}</section>;
+  return <section className="workspace-module"><span className="workspace-eyebrow">LEADER WORKSPACE</span><h2>Group join requests</h2><form onSubmit={(event) => { event.preventDefault(); void reload(); }}><label>Group ID<input value={groupId} onChange={(event) => setGroupId(event.target.value)} required /></label><button className="workspace-secondary-button">Load requests</button></form>{error && <div className="workspace-api-error">{error}</div>}{requests.length ? <div className="workspace-card-grid">{requests.map((request) => <article className="workspace-record-card" key={request.id}><h3>{String(request.user_name || request.name || 'Student')}</h3><p>{String(request.message || request.group_name || 'Join request')}</p><div className="record-actions"><button onClick={() => void review(request.id, 'approve')}>Approve</button><button onClick={() => void review(request.id, 'reject')}>Decline</button></div></article>)}</div> : !error && groupId && <div className="workspace-empty">No pending join requests.</div>}</section>;
 }
 
 function SettingsView({ onTheme }: { onTheme: (dark: boolean) => void }) {
