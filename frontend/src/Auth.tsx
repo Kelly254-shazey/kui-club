@@ -70,6 +70,7 @@ export default function Auth({
   const { login, register } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [registrationType, setRegistrationType] = useState<'student' | 'other'>('student');
   const [firstName, setFirstName] = useState('');
   const [secondName, setSecondName] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -88,13 +89,13 @@ export default function Auth({
   const registrationDepartmentPrefix = mode === 'register' && selectedRegistrationDepartment
     ? (selectedRegistrationDepartment.code || selectedRegistrationDepartment.name).replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase()
     : undefined;
-  const registrationNumberTypingError = registrationNumber
+  const registrationNumberTypingError = mode === 'register' && registrationType === 'student' && registrationNumber
     ? getRegistrationNumberTypingError(registrationNumber, registrationDepartmentPrefix)
     : '';
-  const expectedRegistrationEmail = mode === 'register'
+  const expectedRegistrationEmail = mode === 'register' && registrationType === 'student'
     ? getExpectedRegistrationEmail(registrationNumber)
     : '';
-  const registrationEmailError = mode === 'register'
+  const registrationEmailError = mode === 'register' && registrationType === 'student'
     ? getRegistrationEmailError(email, expectedRegistrationEmail)
     : '';
 
@@ -104,7 +105,7 @@ export default function Auth({
   }, [mode]);
 
   useEffect(() => {
-    if (mode === 'register') {
+    if (mode === 'register' && registrationType === 'student') {
       setDepartmentError('');
       void authApi.approvedDepartments()
         .then((approved) => {
@@ -115,8 +116,10 @@ export default function Auth({
           setDepartments([]);
           setDepartmentError(caught instanceof ApiError ? caught.message : 'Unable to load approved departments.');
         });
+    } else {
+      setDepartmentError('');
     }
-  }, [mode]);
+  }, [mode, registrationType]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -171,24 +174,28 @@ export default function Auth({
         setError('Please fill in all required fields.');
         return;
       }
-      const universityDomains = ['@kibu.ac.ke', '@student.kibu.ac.ke', '@students.kibu.ac.ke', '@kibabii.ac.ke', '@students.kibabii.ac.ke'];
-      if (!universityDomains.some((domain) => normalizedEmail.endsWith(domain))) {
-        setError('Use an approved Kibabii University email address.');
-        return;
+      if (mode !== 'register' || registrationType === 'student') {
+        const universityDomains = ['@kibu.ac.ke', '@student.kibu.ac.ke', '@students.kibu.ac.ke', '@kibabii.ac.ke', '@students.kibabii.ac.ke'];
+        if (!universityDomains.some((domain) => normalizedEmail.endsWith(domain))) {
+          setError('Use an approved Kibabii University email address.');
+          return;
+        }
       }
     }
     if (mode === 'register') {
       if (!firstName.trim()) return setError('Enter your first name.');
       if (!secondName.trim()) return setError('Enter your second name.');
-      if (!normalizedRegistrationNumber) return setError('Enter your registration number.');
-      if (!registrationNumberMatch) return setError('Use the format XXX/123AB/YY for your registration number.');
-      const selectedDepartment = departments.find((item) => String(item.id) === department);
-      if (!selectedDepartment) return setError('Select an approved department.');
-      const departmentPrefix = (selectedDepartment.code || selectedDepartment.name).replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase();
-      if (!departmentPrefix || registrationNumberMatch[1] !== departmentPrefix) {
-        return setError(`Registration number must start with ${departmentPrefix || 'the department code'}/ to match the selected department.`);
+      if (registrationType === 'student') {
+        if (!normalizedRegistrationNumber) return setError('Enter your registration number.');
+        if (!registrationNumberMatch) return setError('Use the format XXX/123AB/YY for your registration number.');
+        const selectedDepartment = departments.find((item) => String(item.id) === department);
+        if (!selectedDepartment) return setError('Select an approved department.');
+        const departmentPrefix = (selectedDepartment.code || selectedDepartment.name).replace(/[^A-Z]/gi, '').slice(0, 3).toUpperCase();
+        if (!departmentPrefix || registrationNumberMatch[1] !== departmentPrefix) {
+          return setError(`Registration number must start with ${departmentPrefix || 'the department code'}/ to match the selected department.`);
+        }
+        if (registrationEmailError) return setError(registrationEmailError);
       }
-      if (registrationEmailError) return setError(registrationEmailError);
       if (password.length < 8) return setError('Password must be at least 8 characters.');
       if (password !== confirm) return setError('Passwords do not match.');
     }
@@ -200,16 +207,27 @@ export default function Auth({
         onAuthenticated(normalizedRegistrationNumber);
       } else if (mode === 'register') {
         const fullName = `${firstName.trim()} ${secondName.trim()}`;
-        await register({
-          name: fullName,
-          first_name: firstName.trim(),
-          second_name: secondName.trim(),
-          registration_number: normalizedRegistrationNumber,
-          email: normalizedEmail,
-          password,
-          department,
-        });
-        setSuccess('Your account was created. Check your university email and verify it before signing in.');
+        if (registrationType === 'student') {
+          await register({
+            name: fullName,
+            first_name: firstName.trim(),
+            second_name: secondName.trim(),
+            registration_number: normalizedRegistrationNumber,
+            email: normalizedEmail,
+            password,
+            department,
+          });
+          setSuccess('Your account was created. Check your university email and verify it before signing in.');
+        } else {
+          await authApi.registerContributor({
+            first_name: firstName.trim(),
+            last_name: secondName.trim(),
+            display_name: fullName,
+            email: normalizedEmail,
+            password,
+          });
+          setSuccess('Your account request was submitted. Verify your email; access will be available after administrator approval.');
+        }
         setMode('sent');
       } else {
         if (mode === 'forgot') {
@@ -249,26 +267,34 @@ export default function Auth({
           <p className="authsub">
             {pendingEventRegistration && (mode === 'login' || mode === 'register')
               ? mode === 'register' ? 'Create your account first. You will be registered for this event after sign-up.' : 'Sign in or create an account to finish registering for this event.'
-              : mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? 'Join the approved university community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : mode === 'verify' ? 'Confirm the verification link from your university email.' : 'Check your inbox and follow the password reset link. You can then choose a new password.'}
+              : mode === 'login' ? 'Sign in to continue to your workspace.' : mode === 'register' ? registrationType === 'student' ? 'Join the approved university community.' : 'Register as a non-student contributor to the KUI community.' : mode === 'forgot' ? 'Enter your university email.' : mode === 'reset' ? 'Create a strong password for your account.' : mode === 'verify' ? 'Confirm the verification link from your university email.' : success.startsWith('If the address is registered') ? 'Check your inbox and follow the password reset link. You can then choose a new password.' : 'Follow the instructions in your email to verify your account. Non-student accounts need administrator approval before access.'}
           </p>
 
           {mode === 'register' && (
             <>
+              <label>Registration type
+                <select value={registrationType} onChange={(event) => { setRegistrationType(event.target.value as 'student' | 'other'); setError(''); setDepartment(''); setRegistrationNumber(''); }}>
+                  <option value="student">Student</option>
+                  <option value="other">Other people (non-student)</option>
+                </select>
+              </label>
               <div className="auth-name-grid">
                 <label>First name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} autoComplete="given-name" /></label>
                 <label>Second name<input value={secondName} onChange={(event) => setSecondName(event.target.value)} autoComplete="family-name" /></label>
               </div>
-              <label>Registration number
-                <input id="registration-number" value={registrationNumber} onChange={(event) => setRegistrationNumber(event.target.value)} placeholder="COM/0657G/25" autoComplete="off" aria-invalid={Boolean(registrationNumberTypingError)} aria-describedby={registrationNumberTypingError ? 'registration-number-error' : undefined} required />
-                {registrationNumberTypingError && <div id="registration-number-error" className="autherror" role="alert">{registrationNumberTypingError}</div>}
-              </label>
-              <label>Department
-                <select value={department} onChange={(event) => setDepartment(event.target.value)}>
-                  <option value="">Select approved department</option>
-                  {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-              </label>
-              {departmentError && <div className="autherror" role="alert">{departmentError}</div>}
+              {registrationType === 'student' && <>
+                <label>Registration number
+                  <input id="registration-number" value={registrationNumber} onChange={(event) => setRegistrationNumber(event.target.value)} placeholder="COM/0657G/25" autoComplete="off" aria-invalid={Boolean(registrationNumberTypingError)} aria-describedby={registrationNumberTypingError ? 'registration-number-error' : undefined} required />
+                  {registrationNumberTypingError && <div id="registration-number-error" className="autherror" role="alert">{registrationNumberTypingError}</div>}
+                </label>
+                <label>Department
+                  <select value={department} onChange={(event) => setDepartment(event.target.value)}>
+                    <option value="">Select approved department</option>
+                    {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                {departmentError && <div className="autherror" role="alert">{departmentError}</div>}
+              </>}
             </>
           )}
           {mode === 'login' && (
@@ -279,7 +305,7 @@ export default function Auth({
           )}
           {mode !== 'login' && mode !== 'reset' && mode !== 'sent' && (
             <label>University email
-              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={mode === 'register' ? expectedRegistrationEmail || 'eds776j25@student.kibu.ac.ke' : 'name@students.kibu.ac.ke'} autoComplete="email" aria-invalid={Boolean(registrationEmailError)} aria-describedby={registrationEmailError ? 'registration-email-error' : undefined} required />
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={mode === 'register' ? registrationType === 'student' ? expectedRegistrationEmail || 'eds776j25@student.kibu.ac.ke' : 'you@example.com' : 'name@students.kibu.ac.ke'} autoComplete="email" aria-invalid={Boolean(registrationEmailError)} aria-describedby={registrationEmailError ? 'registration-email-error' : undefined} required />
               {registrationEmailError && <div id="registration-email-error" className="autherror" role="alert">{registrationEmailError}</div>}
             </label>
           )}
@@ -316,7 +342,7 @@ export default function Auth({
               </button>
             </div>
           )}
-          {mode === 'sent' && <button className="authback" type="button" onClick={() => { setMode('forgot'); setSuccess(''); }}>Use another email or resend instructions</button>}
+          {mode === 'sent' && <button className="authback" type="button" onClick={() => { setMode(success.startsWith('If the address is registered') ? 'forgot' : 'login'); setSuccess(''); }}> {success.startsWith('If the address is registered') ? 'Use another email or resend instructions' : 'Back to sign in'}</button>}
           {mode === 'forgot' && <button className="authback" type="button" onClick={() => { setMode('login'); setError(''); setSuccess(''); }}>Back to sign in</button>}
           {mode === 'verify' && <button className="authback" type="button" disabled={submitting} onClick={async () => {
             const normalizedEmail = email.trim().toLowerCase();

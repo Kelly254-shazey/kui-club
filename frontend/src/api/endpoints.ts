@@ -145,6 +145,16 @@ export const authApi = {
     display_name: data.name,
     department_id: data.department,
   }),
+  registerContributor: (data: {
+    first_name: string;
+    last_name: string;
+    display_name: string;
+    email: string;
+    password: string;
+  }) => apiPost<AuthResponse>('/auth/register/contributor', {
+    ...data,
+    password_confirmation: data.password,
+  }),
   me: async () => {
     const [profile, access] = await Promise.all([
       apiGet<{ user: BackendUser; department?: { department_name: string } | null }>('/users/profile'),
