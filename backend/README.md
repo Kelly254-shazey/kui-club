@@ -116,6 +116,8 @@ The API base path is:
 /api/v1
 ```
 
+The default `MAIL_MAILER=failover` tries SMTP and writes verification or password reset messages to `storage/logs/laravel.log` if SMTP is unavailable. Open the verification URL from that log in the frontend to finish account setup. For inbox delivery, set `MAIL_USERNAME` and `MAIL_FROM_ADDRESS` to the sender's email address and `MAIL_PASSWORD` to its valid app password; for Gmail, use the 16-character app password without spaces. Keep credentials in `.env`, never in `.env.example` or source control.
+
 ## Environment Configuration
 
 The following environment variables are commonly required:

@@ -217,7 +217,9 @@ export default function Auth({
             password,
             department,
           });
-          setSuccess('Your account was created. Check your university email and verify it before signing in.');
+          setSuccess(import.meta.env.DEV
+            ? 'Your account was created. Check your email; if local SMTP is unavailable, open the verification link in backend/storage/logs/laravel.log.'
+            : 'Your account was created. Check your university email and verify it before signing in.');
         } else {
           await authApi.registerContributor({
             first_name: firstName.trim(),
@@ -226,13 +228,17 @@ export default function Auth({
             email: normalizedEmail,
             password,
           });
-          setSuccess('Your account request was submitted. Verify your email; access will be available after administrator approval.');
+          setSuccess(import.meta.env.DEV
+            ? 'Your account request was submitted. Check your email or the local verification link in backend/storage/logs/laravel.log. Access requires administrator approval.'
+            : 'Your account request was submitted. Verify your email; access will be available after administrator approval.');
         }
         setMode('sent');
       } else {
         if (mode === 'forgot') {
           await authApi.requestPasswordReset(normalizedEmail);
-          setSuccess('If the address is registered, password reset instructions have been sent to your university email. Open the link in that email to choose a new password.');
+          setSuccess(import.meta.env.DEV
+            ? 'If the address is registered, reset instructions were emailed or recorded in backend/storage/logs/laravel.log. Open the link to choose a new password.'
+            : 'If the address is registered, password reset instructions have been sent to your university email. Open the link in that email to choose a new password.');
           setMode('sent');
         }
       }
@@ -352,7 +358,9 @@ export default function Auth({
             setSubmitting(true);
             try {
               await authApi.resendEmailVerification(normalizedEmail);
-              setSuccess('If the address is registered, a new verification link has been sent.');
+              setSuccess(import.meta.env.DEV
+                ? 'If the account is eligible, its verification link was emailed or recorded in backend/storage/logs/laravel.log.'
+                : 'If the address is registered, a new verification link has been sent.');
             } catch (caught) {
               setError(caught instanceof ApiError ? caught.message : 'Unable to resend verification.');
             } finally {
