@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen, CalendarDays, CheckCircle2,
   Clock, CloudUpload, Code2, Database, Download, FileText, GraduationCap, HardDrive, Lightbulb, Mail,
@@ -33,6 +33,8 @@ export default function PublicSite({ page }: { page: PublicPage }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
   const navHidden = useScrollDirection(!menuOpen);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
   const title = publicLinks.find((link) => link.to === `/${page === 'home' ? '' : page}`)?.label || 'KUI';
@@ -41,6 +43,18 @@ export default function PublicSite({ page }: { page: PublicPage }) {
     localStorage.setItem('kui-theme', dark ? 'dark' : 'light');
   }, [dark]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!menuRef.current?.contains(target) && !menuToggleRef.current?.contains(target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [menuOpen]);
+
   return (
     <div className={`public-site ${page === 'home' ? 'public-home' : ''} ${page === 'events' ? 'public-events' : ''} ${dark ? 'public-dark' : ''}`}>
       <header className={`public-nav${navHidden ? ' public-nav-hidden' : ''}`}>
@@ -48,10 +62,10 @@ export default function PublicSite({ page }: { page: PublicPage }) {
           <BrandLogo className="public-logo-image" />
           <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
         </Link>
-        <button className="public-menu-toggle" aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="public-main-nav" onClick={() => setMenuOpen((value) => !value)}>
+        <button ref={menuToggleRef} className="public-menu-toggle" aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="public-main-nav" onClick={() => setMenuOpen((value) => !value)}>
           {menuOpen ? <X size={20} /> : <Menu size={20} />}
         </button>
-        <nav id="public-main-nav" className={menuOpen ? 'public-links open' : 'public-links'} aria-label="Main navigation">
+        <nav ref={menuRef} id="public-main-nav" className={menuOpen ? 'public-links open' : 'public-links'} aria-label="Main navigation">
           {publicHeaderLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
           <Link to="/about" onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === 'About' ? 'current' : ''}`}>About</Link>
           <Link className="public-login" to="/login">Log in</Link>

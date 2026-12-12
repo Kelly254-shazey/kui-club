@@ -1745,3 +1745,41 @@ html,body,#root{background-color:transparent!important}
   .public-home .public-hero-highlights span:last-child:nth-child(odd){grid-column:1/-1}
 }
 
+/* Keep workspace and public layouts usable on narrow phones. */
+@media(max-width:760px){
+  html,body,#root{min-width:0;width:100%;max-width:100%;}
+  body{overflow-x:hidden}
+  .workspace,.workspace-main,.workspace-content,.public-site,.public-site main{min-width:0;max-width:100%;}
+  .workspace-content{padding:18px 14px;}
+  .workspace-header{padding-left:14px;padding-right:14px;}
+  .workspace-welcome{align-items:flex-start;flex-direction:column;gap:16px;padding:22px;}
+  .workspace-welcome h2{font-size:clamp(21px,6vw,30px);overflow-wrap:anywhere;}
+  .workspace-primary-button{max-width:100%;}
+  .workspace-stat-grid,.workspace-shortcuts,.workspace-card-grid,
+  .stats,.quickgrid,.twoCol,.listgrid,.plans,.admincards{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .workspace-stat-card,.workspace-shortcut,.workspace-record-card,.panel,.itemcard{min-width:0;}
+  .workspace-module,.workspace-record-card,.public-inner-page,.public-listing-page{min-width:0;max-width:100%;}
+  .workspace-create-form,.public-contact-form,.authform{width:100%;max-width:100%;min-width:0;}
+  .workspace-create-form input,.workspace-create-form textarea,.workspace-create-form select,
+  .public-contact-form input,.public-contact-form textarea,.public-contact-form select{max-width:100%;min-width:0;}
+  .public-inner-page{padding-left:20px;padding-right:20px;}
+  .public-footer-main{padding-left:20px;padding-right:20px;}
+  .table-wrap,.workspace-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+}
+@media(max-width:480px){
+  .workspace-content{padding:15px 11px;}
+  .workspace-header{gap:8px;padding-left:11px;padding-right:11px;}
+  .workspace-search{min-width:0;max-width:46vw;}
+  .workspace-welcome{padding:19px 16px;}
+  .workspace-stat-grid,.workspace-shortcuts,.workspace-card-grid,
+  .stats,.quickgrid,.twoCol,.listgrid,.plans,.admincards{grid-template-columns:minmax(0,1fr);}
+  .content{padding:16px 11px;}
+  .pageintro,.filters,.sectionrow{align-items:stretch;flex-direction:column;}
+  .filters select{width:100%;}
+  .public-inner-page{padding-left:15px;padding-right:15px;}
+  .public-contact-form{padding:18px 14px;}
+  .project-gallery-heading h2{font-size:clamp(24px,8vw,30px);}
+  .event-filter-row>div{max-width:calc(100vw - 24px);}
+  .membershipbanner{align-items:flex-start;flex-direction:column;gap:12px;}
+}
+
