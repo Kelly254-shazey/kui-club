@@ -10,7 +10,8 @@ interface AuthContextValue {
   isAuthenticated: boolean
   isMember: boolean
   can: (capability: Capability, resource?: { owner?: string }) => boolean
-  signIn: (email: string, password: string) => Promise<{ ok: boolean; home: string; message?: string }>
+  /** `identifier` is the Laravel LoginRequest field: email or registration number. */
+  signIn: (identifier: string, password: string) => Promise<{ ok: boolean; home: string; message?: string }>
   signOut: () => void
 }
 interface LoginData {
@@ -32,9 +33,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.clear()
   }, [queryClient])
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  const signIn = useCallback(async (identifier: string, password: string) => {
     try {
-      const result = await http.post<LoginData>('/auth/login', { email, password })
+      const result = await http.post<LoginData>('/auth/login', { identifier, password })
       if (!result.data?.access_token || !result.data.user) throw new Error('The server returned an invalid login response.')
       setAccessToken(result.data.access_token)
       const access = await http.get<AccessData>('/rbac/my-access')

@@ -89,6 +89,7 @@ function reportUnauthorized() {
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, timeoutMs = 15000, headers, _retried, ...rest } = options
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
 
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
@@ -100,12 +101,13 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
       credentials: 'include',
       headers: {
         Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        // Let the browser set the multipart boundary for file uploads.
+        ...(body !== undefined && !isForm ? { 'Content-Type': 'application/json' } : {}),
         ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...headers,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       signal: controller.signal,
     })
 
@@ -177,6 +179,9 @@ export const http = {
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: 'DELETE' }),
+  /** Multipart submission. Laravel validates `file` uploads on these endpoints. */
+  form: <T>(method: 'POST' | 'PUT' | 'PATCH', path: string, data: FormData, options?: RequestOptions) =>
+    request<T>(path, { ...options, method, body: data }),
 }
 
 export { BASE_URL }

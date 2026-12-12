@@ -24,6 +24,18 @@ describe('real auth client', () => {
     fireEvent.click(screen.getByText('Sign out'));await screen.findByText('Guest');expect(getAccessToken()).toBe('')
     await waitFor(() => expect(fetcher.mock.calls.some(call => call[0].endsWith('/auth/logout'))).toBe(true))
   })
+  it('sends the identifier field required by the development backend LoginRequest', async () => {
+    const fetcher = vi.fn().mockImplementation(async (url: string) => {
+      if (url.endsWith('/auth/login')) return new Response(JSON.stringify({ data: { access_token:'token', user:{ user_id:1, registration_no:'R1', email:'test@example.invalid', first_name:'Test', last_name:'User', display_name:'Test User', account_status:'active' } } }), { status:200 })
+      if (url.endsWith('/rbac/my-access')) return new Response(JSON.stringify({ data:{ roles:[], permissions:[] } }), { status:200 })
+      return new Response(JSON.stringify({ message:'ok' }), { status:200 })
+    })
+    vi.stubGlobal('fetch',fetcher);setup();fireEvent.click(screen.getByText('Sign in'))
+    await screen.findByText('Test User')
+    const loginCall = fetcher.mock.calls.find(call => String(call[0]).endsWith('/auth/login'))
+    expect(loginCall).toBeDefined()
+    expect(JSON.parse((loginCall as [string, RequestInit])[1].body as string)).toEqual({ identifier: 'test@example.invalid', password: 'password' })
+  })
   it('does not authenticate if Laravel rejects the password', async () => {
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({message:'Invalid email or password.'}),{status:401})))
     setup();fireEvent.click(screen.getByText('Sign in'));await waitFor(() => expect(screen.getByText('Guest')).toBeInTheDocument());expect(getAccessToken()).toBe('')

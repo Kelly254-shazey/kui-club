@@ -11,8 +11,15 @@ import Account from '@/features/live/Account'
 import Notifications from '@/features/live/Notifications'
 import Settings from '@/features/live/Settings'
 import { ForumList, ForumDetail } from '@/features/live/Forums'
-import Unavailable from '@/features/live/Unavailable'
 import { Profile, Membership, AdminDashboard, Dashboard } from '@/features/live/LivePages'
+import {
+  DiscordUnavailable,
+  RecordingsUnavailable,
+  SearchUnavailable,
+  AdminPaymentsUnavailable,
+  AdminAuditUnavailable,
+  PendingApproval,
+} from '@/features/live/Unsupported'
 import { RequireAdmin, RequireAuth, RequireLeader, RequireModerator, GuestOnly } from './guards'
 
 /* ---------------- Pages (lazy, route-level code splitting) ---------------- */
@@ -21,6 +28,14 @@ const SignIn = lazy(() => import('@/features/auth/SignIn'))
 const NotFound = lazy(() => import('@/features/errors/NotFound'))
 const Forbidden = lazy(() => import('@/features/errors/Forbidden'))
 const OfflinePage = lazy(() => import('@/features/errors/OfflinePage'))
+const ResourceUpload = lazy(() => import('@/features/live/ResourceUpload'))
+const ProjectForm = lazy(() => import('@/features/live/ProjectForm'))
+const GroupManage = lazy(() => import('@/features/live/GroupManage'))
+const Moderation = lazy(() => import('@/features/live/Moderation'))
+const MyReports = lazy(() => import('@/features/live/MyReports'))
+const AdminUsers = lazy(() => import('@/features/live/AdminUsers'))
+const AdminEvents = lazy(() => import('@/features/live/AdminEvents'))
+const AdminSettings = lazy(() => import('@/features/live/AdminSettings'))
 
 function page(node: ReactNode) {
   return <Suspense fallback={<RouteFallback />}>{node}</Suspense>
@@ -54,9 +69,9 @@ export function AppRouter() {
           <Route path="ideas/:id" element={page(<DirectoryDetail kind="ideas" />)} />
           <Route path="forums" element={page(<ForumList />)} />
           <Route path="forums/:id" element={page(<ForumDetail />)} />
-          <Route path="discord" element={page(<Unavailable />)} />
-          <Route path="discord/recordings" element={page(<Unavailable />)} />
-          <Route path="search" element={page(<Unavailable />)} />
+          <Route path="discord" element={page(<DiscordUnavailable />)} />
+          <Route path="discord/recordings" element={page(<RecordingsUnavailable />)} />
+          <Route path="search" element={page(<SearchUnavailable />)} />
         </Route>
 
         {/* ---------------- Auth ---------------- */}
@@ -67,41 +82,39 @@ export function AppRouter() {
           <Route path="resend-verification" element={page(<Account key="resend" mode="resend" />)} />
           <Route path="forgot-password" element={page(<Account key="forgot" mode="forgot" />)} />
           <Route path="reset-password" element={page(<Account key="reset" mode="reset" />)} />
-          <Route path="pending-approval" element={page(<Unavailable />)} />
+          <Route path="pending-approval" element={page(<PendingApproval />)} />
         </Route>
 
         {/* ---------------- Student app ---------------- */}
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
           <Route path="dashboard" element={page(<Dashboard />)} />
-          <Route path="resources/upload" element={page(<Unavailable />)} />
-          <Route path="projects/new" element={page(<Unavailable />)} />
-          <Route path="projects/:id/edit" element={page(<Unavailable />)} />
+          <Route path="resources/upload" element={page(<ResourceUpload />)} />
+          <Route path="projects/new" element={page(<ProjectForm />)} />
+          <Route path="projects/:id/edit" element={page(<ProjectForm />)} />
           <Route path="notifications" element={page(<Notifications />)} />
           <Route path="membership" element={page(<Membership />)} />
           <Route path="profile" element={page(<Profile />)} />
           <Route path="settings" element={page(<Settings />)} />
           <Route
             path="moderation"
-            element={<RequireModerator>{page(<Unavailable />)}</RequireModerator>}
+            element={<RequireModerator>{page(<Moderation variant="queue" />)}</RequireModerator>}
           />
-          <Route path="my/reports" element={page(<Unavailable />)} />
+          <Route path="my/reports" element={page(<MyReports />)} />
           <Route
             path="groups/:id/manage"
-            element={
-              <RequireLeader>{page(<Unavailable />)}</RequireLeader>
-            }
+            element={<RequireLeader>{page(<GroupManage />)}</RequireLeader>}
           />
         </Route>
 
         {/* ---------------- Admin ---------------- */}
         <Route element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
           <Route path="admin" element={page(<AdminDashboard />)} />
-          <Route path="admin/users" element={page(<Unavailable />)} />
-          <Route path="admin/payments" element={page(<Unavailable />)} />
-          <Route path="admin/reports" element={page(<Unavailable />)} />
-          <Route path="admin/events" element={page(<Unavailable />)} />
-          <Route path="admin/audit" element={page(<Unavailable />)} />
-          <Route path="admin/settings" element={page(<Unavailable />)} />
+          <Route path="admin/users" element={page(<AdminUsers />)} />
+          <Route path="admin/payments" element={page(<AdminPaymentsUnavailable />)} />
+          <Route path="admin/reports" element={page(<Moderation variant="admin" />)} />
+          <Route path="admin/events" element={page(<AdminEvents />)} />
+          <Route path="admin/audit" element={page(<AdminAuditUnavailable />)} />
+          <Route path="admin/settings" element={page(<AdminSettings />)} />
         </Route>
 
         {/* ---------------- Blueprint path aliases ---------------- */}

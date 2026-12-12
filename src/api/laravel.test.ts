@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { listDirectory, parseDirectoryPage, registerForEvent, requestGroupJoin, requestIdeaCollaboration } from './laravel'
-import { clearAccessToken, setAccessToken } from './http'
+import { asList, listDirectory, parseDirectoryPage, parsePage, registerForEvent, requestGroupJoin, requestIdeaCollaboration, unwrap } from './laravel'
+import { clearAccessToken, http, setAccessToken } from './http'
 
 afterEach(() => { vi.unstubAllGlobals(); clearAccessToken() })
 describe('Laravel response and request contracts', () => {
@@ -33,4 +33,27 @@ it('rejects a malformed group detail instead of presenting an empty record', asy
   const { getDirectoryItem } = await import('./laravel')
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: {} }), { status: 200 })))
   await expect(getDirectoryItem('groups', '1')).rejects.toThrow('Unexpected detail response')
+})
+
+it('reads the ApiResponse::paginatedPaginator envelope used by the development backend', () => {
+  expect(parsePage({ success: true, data: [{ content_report_id: 1 }], meta: { pagination: { current_page: 2, last_page: 4, total: 31 } } }))
+    .toEqual({ items: [{ content_report_id: 1 }], page: 2, lastPage: 4 })
+})
+
+it('reads a named collection and unwraps the data envelope', () => {
+  const payload = { success: true, data: { groups: [{ group_id: 2 }] } }
+  expect(unwrap<{ groups: unknown[] }>(payload)).toEqual({ groups: [{ group_id: 2 }] })
+  expect(asList(payload)).toEqual([{ group_id: 2 }])
+})
+
+it('sends multipart uploads without a JSON content type', async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { publication_status: 'pending_review' } }), { status: 201 }))
+  vi.stubGlobal('fetch', fetcher)
+  const form = new FormData()
+  form.append('file', new File(['hello'], 'notes.pdf', { type: 'application/pdf' }))
+  await http.form('POST', '/resources', form)
+  const options = fetcher.mock.calls[0][1] as RequestInit
+  expect(options.method).toBe('POST')
+  expect(options.body).toBe(form)
+  expect((options.headers as Record<string, string>)['Content-Type']).toBeUndefined()
 })

@@ -1,10 +1,11 @@
-# KUI Informatics Club — frontend
+# KUI Informatics Club — frontend (`development` tree)
 
-React frontend for the Kibabii University club platform. Dark is the default; the theme control can switch to light. The frontend calls Laravel, never the database directly. This is a **partial integration**, not a production-ready system: see `docs/API-INTEGRATION.md` for the tested scope, outstanding features and security/deployment blockers.
+React + TypeScript + Vite SPA for the Kibabii University club platform. Dark is the default; the
+theme control can switch to light. The frontend calls the Laravel API only — **never MySQL
+directly**. This is a working integration against the `development` backend, but the platform as a
+whole is still not production-ready (see "Honest gaps" below).
 
 ## Run
-
-Requires Node.js and the separately configured Laravel backend.
 
 ```sh
 npm ci
@@ -12,18 +13,54 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Vite forwards `/api` to `LARAVEL_ORIGIN` (default `http://127.0.0.1:8000`) from its own server. The browser uses the relative `/api/v1` prefix. For production, configure your web server to proxy `/api` to Laravel. Never put database credentials, payment secrets, storage credentials or tokens in Vite environment variables.
+Vite proxies `/api` to `LARAVEL_ORIGIN` (default `http://127.0.0.1:8000`). The browser uses the
+relative `/api/v1` prefix. In production, reverse-proxy `/api` to Laravel. Never put database
+credentials, payment secrets, storage credentials or tokens in Vite environment variables.
 
-Run `npm test`, `npm run lint`, and `npm run build` for frontend checks. Tests use synthetic values and a stubbed fetch; these are not application data.
+Checks: `npm test`, `npm run lint`, `npm run build`. Tests use synthetic values and a stubbed
+`fetch`; they are not application data. Current baseline: **106 tests passing, build passing,
+lint 0 errors**.
 
-## Current behaviour
+## What is connected
 
-- Removed seeded frontend mock data and demo-role switching, plus legacy fabricated dashboards, group requests, events and simulated payment/upload/account/admin actions. The command palette filters page links locally and says content search is unavailable. Sign-in uses Laravel Sanctum tokens and `/rbac/my-access`; authorization remains Laravel's responsibility.
-- The token is held **only in memory**: reloading or closing the tab signs the user out locally. Logout attempts server-side token revocation. This is not a persistent or cookie session.
-- Laravel-backed list/detail views: public resources, ideas, groups and upcoming public events; projects require sign-in as defined by the backend. Event registration, group join requests and idea collaboration requests use the corresponding backend routes.
-- Laravel-backed account forms, profile, settings, notification inbox, general forums, membership plan list and admin overview. Registration automatically classifies COM as Computer Science, BIT as IT, and other accepted prefixes as Others; the supplied CIS-only seed cannot support it until the three category records and approved domain policies are provisioned. Membership checkout and membership state are **not connected**.
-- Other, not-yet-connected screens show “Not connected yet” rather than invent data or simulate success. Some older components remain in the source for future integration but are not routed.
+- Auth: registration (with the backend-required `department_id`), email verification, resend,
+  password reset/change, sign-in with `identifier` (email **or** registration number), sign-out,
+  Sanctum bearer token held in memory, and `/rbac/my-access` permissions.
+- Directories: resources, projects, ideas, groups, events (list + detail). Resource download links,
+  project comments and ratings, event registration, group join requests and idea collaboration
+  requests are wired to Laravel.
+- Creation/management: resource upload (`POST /resources`, JSON or multipart), project create/edit/
+  publish/media, group management (join-request review, members, co-leader, leadership transfer,
+  group details, leave), event management (create, publish, cancel, delete, invitations and
+  responses).
+- Moderation: queue + report detail + actions + appeal decisions, plus report/appeal submission.
+- Admin: overview KPIs, users & roles (RBAC assign/revoke, pending trusted contributors),
+  settings, feature flags, departments, email-domain policies, reports & appeals.
+- Account: profile, settings, notification inbox/preferences, membership plan list.
+- Forums: general threads, thread posts and replies.
 
-The supplied Laravel backend and database branch are included separately in the integration package. The installer **drops and recreates `kui_club`**. Never import it into an existing or production database without an explicit approved migration and backup.
+See `FRONTEND-COMPLETION.md` for the complete route → endpoint map and contract fixes.
 
-For the connected request/response scope and tested limits, see `docs/FRONTEND-CONTRACT.md`. For Linux VPS planning and launch gates, see `docs/LINUX-VPS-RELEASE.md`.
+## Honest gaps (no fabricated data)
+
+These screens explicitly say "Not connected yet" because the `development` backend has no working
+endpoint or a required service is not configured:
+
+- Payment checkout, payment administration and membership state (webhook verifier is unconfigured).
+- Discord and session recordings (no endpoints, no storage integration).
+- Global content search (the command palette only filters page links, as before).
+- Admin audit log (`v_audit_log_admin` exists in MySQL but is not exposed by the API).
+- Dashboard activity/personal statistics (no endpoint).
+- Malware scanning: file uploads are accepted by the API but remain `pending`/quarantined; the UI
+  says so rather than implying a successful publish or download.
+
+The legacy blueprint components in `src/features/*` that use the `ApiNotAvailableError` stub remain
+unrouted. They were deliberately not re-enabled — the repo's release notes require backend and
+security review before that.
+
+## Deployment notes
+
+The database installer in `../database` **drops and recreates `kui_club`**. Read
+`../database/MIGRATION-RUNBOOK.md` before importing it. The `development` backend requires
+provisioned departments and email-domain policies before registration works. Tokens are not
+persisted across reloads; Laravel remains the authorization boundary for every action.

@@ -6,10 +6,10 @@ export function useUnreadCount() {
   const { isAuthenticated } = useAuth()
   const inbox = useQuery({
     queryKey: ['laravel', 'notifications', 1],
-    queryFn: () => http.get<{ unread_count: number }>('/notifications?page=1'),
+    queryFn: () => http.get<{ data: { unread_count: number } }>('/notifications?page=1&per_page=15'),
     enabled: isAuthenticated,
     refetchInterval: 30000,
     refetchOnWindowFocus: true,
   })
-  return inbox.data?.unread_count ?? 0
+  return inbox.data?.data?.unread_count ?? 0
 }

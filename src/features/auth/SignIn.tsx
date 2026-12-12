@@ -23,13 +23,17 @@ export default function SignIn() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     const next: Record<string, string> = {}
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email address.'
+    const identity = email.trim()
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)
+    const isRegistrationNo = /^[a-z][a-z0-9]{0,29}\/[0-9]{4}\/[0-9]{2}$/i.test(identity)
+    if (!identity) next.email = 'Enter your university email or registration number.'
+    else if (!isEmail && !isRegistrationNo) next.email = 'Enter a valid email address or registration number.'
     if (!password) next.password = 'Enter your password.'
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
     setLoading(true)
-    const result = await signIn(email, password)
+    const result = await signIn(email.trim(), password)
     setLoading(false)
     if (result.ok) {
       toast('success', 'Signed in', 'Your account is ready.')
@@ -48,16 +52,16 @@ export default function SignIn() {
       <p className="auth-sub">Sign in to continue to your dashboard, resources and groups.</p>
 
       <form onSubmit={submit} noValidate>
-        <Field label="University email" htmlFor="signin-email" error={errors.email}>
+        <Field label="Email or registration number" htmlFor="signin-email" error={errors.email} hint="Laravel accepts either your university email or your registration number.">
           <div className="input-group">
             <Mail size={16} className="input-group-icon" />
             <Input
               id="signin-email"
-              type="email"
-              autoComplete="email"
+              type="text"
+              autoComplete="username"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setErrors((p) => ({ ...p, email: '' })) }}
-              placeholder="University email"
+              placeholder="University email or registration number"
               aria-invalid={Boolean(errors.email)}
             />
           </div>
