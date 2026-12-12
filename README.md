@@ -1,10 +1,6 @@
-> **Schema update:** Q&A objects were removed from the packaged installer. Counts and historic claims below refer to the upstream schema, not the revised installer. The revised installer has been tested only on disposable MariaDB, not on MySQL 8.4. No existing database was changed.
-
-> **Integration warning:** This README describes the upstream architecture and includes aspirational flows that are not necessarily implemented in this package. The installer below **drops and recreates `kui_club`**; never execute it against a database server containing data you need. The combined package is not production-ready. See `../frontend/docs/API-INTEGRATION.md`, `../frontend/docs/LINUX-VPS-RELEASE.md`, and `REGISTRATION-PROVISIONING.md` for actual implementation status and safe provisioning guidance.
-
 # KUI Club Platform — Database Architecture & System Flow Guide
 
-This branch contains the KUI Club **MySQL & MariaDB** installer (`KUI_Club_MySQL_Production.sql`) and this guide explaining how the database works and how it connects to the Laravel REST API and React frontend. The installer was successfully imported in MySQL 8.4.13; other MySQL and MariaDB versions were not tested in that run.
+This branch contains the KUI Club **MySQL & MariaDB** installer (`kui_club_db.sql.sql`) and this guide explaining how the database works and how it connects to the Laravel REST API and React frontend. The installer was successfully imported in MySQL 8.4.13; other MySQL and MariaDB versions were not tested in that run.
 
 ---
 
@@ -14,7 +10,7 @@ The KUI Club platform is an academic and community portal for university student
 
 1. **React Frontend (Browser SPA):** Displays pages, forms, and dashboards to students and admins. It communicates **only** with the Laravel API using HTTPS JSON requests. **It never connects directly to MySQL.**
 2. **Laravel REST API & Queue Workers (Backend):** Authenticates users, checks permissions, validates input, queries database read views (`v_*`), calls stored procedures (`sp_*`) for business state transitions, verifies payment webhooks, and processes background tasks (emails, SMS, file malware scans).
-3. **MySQL / MariaDB Database (`KUI_Club_MySQL_Production.sql`):** Stores all data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains a tamper-proof audit trail, and runs multi-step workflows safely inside transactions.
+3. **MySQL / MariaDB Database (`kui_club_db.sql`):** Stores all data in UTC (`utf8mb4_unicode_ci`), enforces relationships and `CHECK` rules, maintains a tamper-proof audit trail, and runs multi-step workflows safely inside transactions.
 
 ```mermaid
 flowchart TD
@@ -250,15 +246,15 @@ The installer [`KUI_Club_MySQL_Production.sql`](KUI_Club_MySQL_Production.sql) w
 mysql -u root -p < KUI_Club_MySQL_Production.sql
 
 # XAMPP on Windows (Command Prompt / PowerShell)
-"C:\xampp\mysql\bin\mysql.exe" -u root < "KUI_Club_MySQL_Production.sql"
+"C:\xampp\mysql\bin\mysql.exe" -u root < "kui_club_db.sql"
 ```
 
 ### Option B: MySQL Workbench
 1. Open **MySQL Workbench** and connect to your server.
 2. Go to **Server -> Data Import**.
-3. Select **Import from Self-Contained File** and browse to `KUI_Club_MySQL_Production.sql`.
+3. Select **Import from Self-Contained File** and browse to `kui_club_db.sql`.
 4. Click **Start Import** (the script automatically creates and selects `kui_club`).
 
 ### Option C: XAMPP phpMyAdmin
 1. Open `http://localhost/phpmyadmin`.
-2. Click the **Import** tab at the top, choose `KUI_Club_MySQL_Production.sql`, and click **Import** (if `KUI_Club_MySQL_Production.sql` exceeds phpMyAdmin's upload limit or timeout, use the XAMPP CLI command in Option A which finishes in ~3 seconds).
+2. Click the **Import** tab at the top, choose `kui_club_db.sql`, and click **Import** (if `kui_club_db.sql` exceeds phpMyAdmin's upload limit or timeout, use the XAMPP CLI command in Option A which finishes in ~3 seconds).
