@@ -8,7 +8,6 @@ use App\Models\Technology;
 use App\Models\Skill;
 use App\Models\User;
 use App\Models\CollaborationRequest;
-use App\Services\DatabaseActorContext;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,6 +15,7 @@ use App\Models\IdeaCollaborator;
 use App\Models\IdeaInvitation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
+use App\Services\DatabaseActorContext;
 
 class ProjectIdeaService
 {
