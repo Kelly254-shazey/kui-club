@@ -144,5 +144,4 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return ApiResponse::error('An unexpected error occurred.', 500);
         });
-
     })->create();

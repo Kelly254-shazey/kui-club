@@ -1,0 +1,15 @@
+# Registration category provisioning — DBA review required
+
+This is guidance, not an executable migration. No production changes have been made. Do not run the bundled installer on an existing database: it drops and recreates `kui_club`.
+
+The application maps registration prefixes automatically: `COM` to Computer Science, `BIT` to IT, and every other accepted prefix to `OTHERS` (Others). It looks up an active `departments` row by code. Do not reuse or rename the existing `CIS` record without an explicit data-migration decision. The frontend does not choose an ID. The application currently accepts a prefix of 1–30 ASCII letters or digits beginning with a letter, `/`, four digits, `/`, two digits; confirm this restriction with the university for all registration-number families before launch. Email must match the lowercased registration number with slashes removed followed by `@student.kibu.ac.ke`.
+
+Before any changes, the DBA should:
+
+1. Inventory the live schema, `departments`, and `email_domain_policies` and back up and test restoration. Department codes and names have independent unique constraints. Check for existing active or inactive rows with the expected codes or conflicting names, and determine the correct reconciliation and effects on existing users. Preserve existing IDs and data.
+2. Review and create a version-controlled, non-destructive, reversible migration, provisioning active codes `COM`, `BIT`, and `OTHERS` with appropriate labels (Computer Science, IT, Others), using database-generated IDs where new records are needed. Do not blindly reactivate, rename or overwrite existing rows. Decide whether and how historic accounts should be classified, separately from new registrations.
+3. Review `student.kibu.ac.ke` policies, including exact department-specific versus global scope, allowed state, registration-number requirement, approval method and approver. The stored procedure chooses department-specific policy ahead of global policy. Obtain authorization for policy values; do not assume auto-approval. Avoid conflicting unique policy scopes.
+4. Rehearse the change and rollback on staging using production-equivalent MySQL and a restored, appropriately protected copy. Verify registration and email ownership, all three categories, inactive/missing categories, malformed and mismatched email, existing-user behavior, and policy precedence. Review procedure-level enforcement and races as part of the security review.
+5. Schedule an approved change with a verified backup, monitoring and rollback plan. Then test actual email delivery and verification under real operational settings.
+
+The category classification and email matching are enforced by the Laravel registration request; the unchanged stored procedure checks active departments and domain policies, but does not independently enforce prefix-to-category mapping or email-to-registration matching for direct callers. Limit database privileges and review whether equivalent procedure-level enforcement is required before release.

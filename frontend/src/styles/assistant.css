@@ -1,0 +1,322 @@
+/* ============================================================
+   KUI GUIDE — a floating helper that answers "where is…"
+   Quiet, frosted, and round: it should feel like part of the
+   system, not a widget bolted on.
+   ============================================================ */
+
+.assistant {
+  position: fixed;
+  right: clamp(14px, 2.4vw, 28px);
+  bottom: clamp(14px, 2.4vw, 28px);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+/* ---------- Launcher ---------- */
+.assistant-fab-label {
+  /* Desktop and tablet only — a phone keeps the compact round launcher. */
+  display: none;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding-right: 4px;
+}
+.assistant-fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  color: var(--accent-ink);
+  background: var(--accent-fill);
+  box-shadow: 0 12px 30px -14px color-mix(in srgb, var(--accent-500) 85%, transparent),
+    0 2px 6px rgba(4, 22, 30, 0.14);
+  transition: transform 0.22s var(--ease), background 0.2s, box-shadow 0.25s;
+  position: relative;
+}
+
+@media (min-width: 1025px) {
+  .assistant-fab {
+    width: auto;
+    padding: 0 20px 0 18px;
+    gap: 9px;
+  }
+  .assistant-fab-label {
+    display: inline;
+  }
+}
+.assistant-fab:hover {
+  transform: translateY(-2px) scale(1.03);
+  background: var(--accent-fill-2);
+  box-shadow: 0 18px 38px -16px color-mix(in srgb, var(--accent-500) 90%, transparent),
+    0 3px 8px rgba(4, 22, 30, 0.16);
+}
+.assistant-fab:active {
+  transform: translateY(0) scale(0.98);
+}
+.assistant-fab-open {
+  background: var(--panel-solid);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.assistant-unread {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--gold-300);
+  color: #241503;
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Panel ---------- */
+.assistant-panel {
+  width: min(384px, calc(100vw - 28px));
+  max-height: min(600px, calc(100vh - 110px));
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: assistant-in 0.26s var(--ease);
+}
+@keyframes assistant-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.assistant-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.assistant-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  flex: none;
+}
+.assistant-headtext {
+  min-width: 0;
+  flex: 1;
+}
+.assistant-headtext h2 {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.assistant-headtext p {
+  font-size: 0.84rem;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+.assistant-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--text-3);
+  transition: background 0.18s, color 0.18s;
+  flex: none;
+}
+.assistant-close:hover {
+  background: var(--panel-hover);
+  color: var(--text);
+}
+
+/* ---------- Conversation ---------- */
+.assistant-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 132px;
+  overscroll-behavior: contain;
+}
+.assistant-row {
+  display: flex;
+}
+.assistant-row-you {
+  justify-content: flex-end;
+}
+.assistant-bubble {
+  max-width: 86%;
+  padding: 10px 13px;
+  border-radius: 18px;
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+.assistant-bubble p {
+  margin: 0;
+}
+.assistant-bubble-guide {
+  background: var(--panel-2);
+  color: var(--text);
+  border-bottom-left-radius: 6px;
+}
+.assistant-bubble-you {
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  border-bottom-right-radius: 6px;
+}
+.assistant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+.assistant-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent-500) 34%, transparent);
+  background: color-mix(in srgb, var(--accent-500) 10%, transparent);
+  color: var(--accent-600);
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: background 0.18s, border-color 0.18s, color 0.18s;
+}
+[data-theme='dark'] .assistant-go {
+  color: var(--accent-300);
+}
+.assistant-go:hover {
+  background: color-mix(in srgb, var(--accent-500) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent-500) 55%, transparent);
+}
+
+/* ---------- Chips + input ---------- */
+.assistant-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 0 16px 10px;
+}
+.assistant-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: 0.86rem;
+  transition: border-color 0.18s, color 0.18s, background 0.18s;
+}
+.assistant-chip:hover {
+  border-color: color-mix(in srgb, var(--accent-500) 45%, transparent);
+  color: var(--accent-600);
+  background: color-mix(in srgb, var(--accent-500) 7%, transparent);
+}
+[data-theme='dark'] .assistant-chip:hover {
+  color: var(--accent-300);
+}
+
+.assistant-form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.assistant-form input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  color: var(--text);
+  font-size: 0.86rem;
+  transition: border-color 0.18s, box-shadow 0.18s;
+}
+.assistant-form input::placeholder {
+  color: var(--text-3);
+}
+.assistant-form input:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent-500) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-500) 16%, transparent);
+}
+.assistant-form button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--accent-fill);
+  color: var(--accent-ink);
+  transition: background 0.18s, opacity 0.18s;
+}
+.assistant-form button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.assistant-form button:not(:disabled):hover {
+  background: var(--accent-fill-2);
+}
+
+/* ---------- Small screens: a sheet, not a floating card ---------- */
+@media (max-width: 560px) {
+  .assistant {
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    align-items: stretch;
+  }
+  .assistant-panel {
+    width: 100%;
+    max-height: min(72vh, 540px);
+  }
+  .assistant-fab {
+    align-self: flex-end;
+  }
+  /* Inside the app shell a 58px tab bar is pinned to the bottom edge. The
+     launcher sat on top of it and covered "More" — lift it clear. */
+  .app-shell .assistant-fab {
+    margin-bottom: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-panel {
+    animation: none;
+  }
+  .assistant-fab,
+  .assistant-fab:hover {
+    transform: none;
+    transition: none;
+  }
+}
