@@ -31,9 +31,14 @@ async function parseResponse<T>(response: Response): Promise<T> {
     : await response.text();
 
   if (!response.ok) {
-    const validationMessage = typeof body === 'object' && body !== null && 'errors' in body
-      ? Object.values((body as { errors?: Record<string, unknown> }).errors || {}).flat().join(' ')
-      : '';
+    const errors = typeof body === 'object' && body !== null && 'errors' in body
+      ? (body as { errors?: Record<string, unknown> }).errors || {}
+      : {};
+    const validationMessage = Object.entries(errors)
+      .filter(([key]) => key !== 'code')
+      .flatMap(([, value]) => Array.isArray(value) ? value : [value])
+      .filter((value): value is string => typeof value === 'string')
+      .join(' ');
     const message =
       validationMessage
         ? validationMessage

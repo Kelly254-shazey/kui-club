@@ -59,6 +59,14 @@ class DatabaseExceptionMapper
             return new DatabaseErrorResponse(503, 'The database is temporarily unavailable.', 'DATABASE_UNAVAILABLE');
         }
 
+        if ($errorNumber === 1045) {
+            return new DatabaseErrorResponse(
+                503,
+                'The database connection is not configured correctly. Please contact support.',
+                'DATABASE_CONFIGURATION_ERROR',
+            );
+        }
+
         if (
             $sqlState === '42S02'
             || $sqlState === '42S22'
@@ -67,7 +75,7 @@ class DatabaseExceptionMapper
         ) {
             return new DatabaseErrorResponse(500, 'The requested operation could not be completed.', 'DATABASE_SCHEMA_ERROR');
         }
-        Log::error('Membership checkout database error.', [
+        Log::error('Database operation failed.', [
             'message' => $exception->getMessage(),
             'file' => $exception->getFile(),
             'line' => $exception->getLine(),
