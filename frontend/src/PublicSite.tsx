@@ -267,8 +267,16 @@ function PublicResourceCatalog() {
         <button className="public-join" type="submit">Search</button>
       </form>
       <aside className="public-resource-contribute">
-        <div><span className="public-eyebrow">SHARE LEARNING MATERIAL</span><h3>Have notes, tutorials, or practicals to share?</h3><p>Members can upload lecture notes, past papers, journals, tutorials, practicals, video tutorials, or share an external learning link. Add a title, type, course and description so others can find it. Submissions are checked before publication.</p><small>Accepted files: PDF, DOC/DOCX, PPT/PPTX, MP4, PNG, JPG/JPEG, WEBP · Maximum 25 MB</small></div>
-        <Link to="/app/resources"><CloudUpload size={16} /> Upload learning material</Link>
+        <div className="public-resource-contribute-copy">
+          <span className="public-resource-contribute-icon"><CloudUpload size={22} /></span>
+          <div>
+            <span className="public-eyebrow">SHARE LEARNING MATERIAL</span>
+            <h3>Have notes, tutorials, or practicals to share?</h3>
+            <p>Members can upload lecture notes, past papers, journals, tutorials, practicals, video tutorials, or share an external learning link. Submissions are reviewed before publication.</p>
+            <small>PDF, DOC/DOCX, PPT/PPTX, MP4, PNG, JPG/JPEG, WEBP · Maximum 25 MB</small>
+          </div>
+        </div>
+        <Link to="/app/resources"><CloudUpload size={17} /> Upload learning material</Link>
       </aside>
       {actionError && <p className="public-resource-error" role="alert">{actionError}</p>}
       {error && <div className="public-empty"><BookOpen /><h2>Resources are temporarily unavailable.</h2><p>{error}</p></div>}
