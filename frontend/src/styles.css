@@ -3020,25 +3020,22 @@ button,a{touch-action:manipulation}
   gap:8px;
 }
 .public-site .public-footer-links a{
-  min-height:38px;
-  display:flex;
-  align-items:center;
-  padding:0 12px;
-  border:1px solid rgba(206,226,215,.12);
-  border-radius:9px;
-  background:rgba(38,48,44,.68);
+  display:inline;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
   color:#e4eeea!important;
   font-size:12px;
-  transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease;
+  text-decoration:none;
+  transition:color .18s ease;
 }
 .public-site .public-footer-links a:hover,
 .public-site .public-footer-links a:focus-visible,
 .public-site .public-footer-links a[aria-current="page"]{
-  border-color:rgba(32,201,151,.56);
-  background:rgba(32,201,151,.12);
   color:#48ddb0!important;
+  text-decoration:underline;
 }
-.public-site .public-footer-links a:hover{transform:translateY(-1px)}
 .public-site .public-footer-main>p{
   padding:14px 16px;
   border:1px solid rgba(206,226,215,.13);
@@ -3073,7 +3070,7 @@ button,a{touch-action:manipulation}
   .public-site .public-footer{padding:30px 18px 18px}
   .public-site .public-footer-main{gap:12px}
   .public-site .public-footer-links{gap:7px}
-  .public-site .public-footer-links a{min-height:40px;padding:0 11px}
+  .public-site .public-footer-links a{min-height:0;padding:0}
   .public-site .public-footer-main>p{padding:13px 14px}
   .public-site .public-footer .public-footer-bottom{font-size:10px}
 }
