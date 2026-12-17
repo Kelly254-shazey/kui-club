@@ -379,6 +379,7 @@ function AboutPage() {
 }
 
 function MembershipPage() {
+  const [membershipPeriod, setMembershipPeriod] = useState<'connected' | 'year'>('connected');
   return (
     <>
       <section className="membership-why">
@@ -391,7 +392,7 @@ function MembershipPage() {
         </div>
       </section>
       <section className="membership-options" id="membership-options">
-        <div className="membership-options-heading"><div><span className="public-eyebrow">MEMBERSHIP OPTIONS</span><h2>Choose your way in.</h2><p>Simple options for where you are and where you want to go.</p></div><div><button className="membership-period active">Get connected</button><button className="membership-period">Full year</button></div></div>
+        <div className="membership-options-heading"><div><span className="public-eyebrow">MEMBERSHIP OPTIONS</span><h2>Choose your way in.</h2><p>Simple options for where you are and where you want to go.</p></div><div role="group" aria-label="Membership period"><button type="button" className={`membership-period ${membershipPeriod === 'connected' ? 'active' : ''}`} aria-pressed={membershipPeriod === 'connected'} onClick={() => setMembershipPeriod('connected')}>Get connected</button><button type="button" className={`membership-period ${membershipPeriod === 'year' ? 'active' : ''}`} aria-pressed={membershipPeriod === 'year'} onClick={() => setMembershipPeriod('year')}>Full year</button></div></div>
         <div className="membership-plan-grid">
           {[
             ['Starter','A simple first step into the club','KES 500','Member community access','Club updates and opportunities','Club events overview','',false],

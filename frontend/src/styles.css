@@ -3071,8 +3071,24 @@ button,a{touch-action:manipulation}
 }
 @media(max-width:760px){
   .public-site .public-footer{padding:30px 18px 18px}
-  .public-site .public-footer-main{gap:12px}
-  .public-site .public-footer-links{gap:7px}
+  .public-site .public-footer-main{
+    grid-template-columns:minmax(0,1fr) auto!important;
+    grid-template-rows:auto auto auto;
+    gap:12px;
+  }
+  .public-site .public-footer .public-brand{grid-column:1;grid-row:1}
+  .public-site .public-footer .public-socials{grid-column:2;grid-row:1}
+  .public-site .public-footer-links{
+    grid-column:1/-1;
+    grid-row:2;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+  }
+  .public-site .public-footer-main>p{
+    grid-column:1/-1;
+    grid-row:3;
+    margin:0;
+  }
   .public-site .public-footer-links a{min-height:0;padding:0}
   .public-site .public-footer-main>p{padding:0}
   .public-site .public-footer .public-footer-bottom{font-size:12.1px}
