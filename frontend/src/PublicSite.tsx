@@ -138,7 +138,7 @@ export default function PublicSite({ page }: { page: PublicPage }) {
             <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
           </Link>
           <nav className="public-footer-links" aria-label="Footer navigation">
-            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => window.scrollTo(0, 0)} aria-current={title === label ? 'page' : undefined}>{label}</Link>)}
+            {publicLinks.map(({ to, label }) => <Link key={to} to={to} aria-current={title === label ? 'page' : undefined}>{label}</Link>)}
           </nav>
           <p>Building an inclusive technology community at Kibabii University.</p>
           <div className="public-socials"><Link to="/contact" aria-label="Contact KUI" data-tooltip="Contact KUI"><Mail size={18} /></Link><Link to="/projects" aria-label="Club projects" data-tooltip="Projects"><Code2 size={18} /></Link><Link to="/events" aria-label="Club events" data-tooltip="Events"><CalendarDays size={18} /></Link></div>
