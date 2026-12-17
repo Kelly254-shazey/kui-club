@@ -284,6 +284,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .public-nav{padding:0 18px!important}.public-links{gap:4px!important}.reference-hero{min-height:auto;padding:55px 22px 80px;grid-template-columns:1fr}.reference-hero-copy h1{font-size:48px}.reference-hero-photo{display:none}.reference-strip{grid-template-columns:1fr 1fr;height:auto;padding:16px 22px}.reference-strip p{grid-column:1/-1}.reference-strip div{padding:12px 5px}.reference-section{padding:55px 22px}.reference-section-heading{grid-template-columns:1fr}.reference-section-heading>p{justify-self:start}.reference-feature-grid,.reference-event-grid,.reference-project-grid,.membership-benefit-grid,.membership-plan-grid,.project-card-grid,.event-card-grid{grid-template-columns:1fr}.reference-section-heading h2,.reference-next h2{font-size:31px}.reference-next{margin:0 22px 55px;align-items:flex-start;flex-direction:column}.membership-hero{padding:50px 22px 70px;grid-template-columns:1fr}.membership-hero-photo{display:none}.membership-why{padding:55px 22px;grid-template-columns:1fr}.membership-options,.membership-next,.project-gallery,.event-explore{padding:55px 22px}.membership-options-heading{align-items:flex-start;flex-direction:column}.membership-plan-grid{gap:28px}.membership-next{grid-template-columns:1fr}.membership-final-cta{margin:0 22px 55px;grid-template-columns:1fr}.membership-final-cta>div:last-child{border-left:0;border-top:1px solid #ffffff18;padding:15px 0 0}.project-public-hero{padding:55px 22px;grid-template-columns:1fr}.project-hero-art{display:none}.project-gallery-heading{align-items:flex-start}.project-gallery-toolbar{height:auto;flex-wrap:wrap}.project-gallery-toolbar label{flex-basis:100%}.project-public-cta{margin:0 22px 55px;align-items:flex-start;flex-direction:column;height:auto}.event-public-hero{padding:55px 22px;grid-template-columns:1fr}.event-feature-card{display:none}.event-explore-heading{align-items:flex-start;flex-direction:column}.event-explore-heading label{width:100%;margin-top:15px}.event-filter-row{height:auto;padding:12px 0}.event-filter-row>div{max-width:65%;flex-wrap:wrap;justify-content:flex-end}.event-card-grid{grid-template-columns:1fr}
 }
 
+/* Keep the expanded page navigation as plain text links. */
+.public-site .public-links .public-nav-link{
+  padding:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.public-site .public-links .public-nav-link:hover,
+.public-site .public-links .public-nav-link:focus-visible,
+.public-site .public-links .public-nav-link.current{
+  background:transparent!important;
+  box-shadow:none!important;
+}
+
 .reference-hero,.membership-hero,.project-public-hero,.event-public-hero{position:relative;isolation:isolate;overflow:hidden}
 .reference-hero::before,.membership-hero::before,.project-public-hero::before,.event-public-hero::before{content:"";position:absolute;inset:0;z-index:-1;background-position:center;background-size:cover;background-repeat:no-repeat}
 .reference-hero::before{background-image:linear-gradient(90deg,rgba(48,54,48,.82) 0%,rgba(48,54,48,.7) 45%,rgba(48,54,48,.5) 100%),url("https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=2000&q=85")}
@@ -3093,6 +3108,22 @@ button,a{touch-action:manipulation}
   height:5px;
   border-radius:1px;
   background:#4525a5;
+}
+/* Make the menu icon easy to see against the dark navigation background. */
+.public-site .public-menu-toggle{color:#e5f1ed!important}
+.public-site .public-menu-grid i{
+  width:7px;
+  height:7px;
+  background:#e5f1ed;
+}
+.public-site .public-menu-toggle:is(:hover,:focus-visible,[aria-expanded="true"]){
+  background:#20c997!important;
+  color:#082c36!important;
+  outline:2px solid #e5f1ed;
+  outline-offset:2px;
+}
+.public-site .public-menu-toggle:is(:hover,:focus-visible,[aria-expanded="true"]) .public-menu-grid i{
+  background:#082c36;
 }
 .public-site .public-nav.public-nav-open{
   position:fixed!important;

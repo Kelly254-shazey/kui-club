@@ -27,9 +27,16 @@ export function useScrollDirection(enabled = true) {
       }
 
       if (distance === 0) return;
-      accumulatedDistance += Math.abs(distance);
+      if (Math.sign(distance) !== Math.sign(accumulatedDistance)) {
+        accumulatedDistance = 0;
+      }
+      accumulatedDistance += distance;
+
       if (accumulatedDistance >= 8) {
         setHidden(true);
+        accumulatedDistance = 0;
+      } else if (accumulatedDistance <= -8) {
+        setHidden(false);
         accumulatedDistance = 0;
       }
     };
