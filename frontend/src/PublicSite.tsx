@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownRight, ArrowRight, ArrowUpRight, Bell, BookOpen, CalendarDays, CheckCircle2,
   Clock, CloudUpload, Code2, Database, Download, FileText, GraduationCap, HardDrive, Lightbulb, Mail,
-  MapPin, Menu, MessageSquare, Plus, Search, ShieldCheck, Star, UserRound, Users, X,
+  MapPin, MessageSquare, Plus, Search, ShieldCheck, Star, UserRound, Users, X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import BrandLogo from './components/BrandLogo';
@@ -27,8 +27,6 @@ const publicLinks: Array<{ to: string; label: string }> = [
   { to: '/membership', label: 'Membership' },
   { to: '/contact', label: 'Contact' },
 ];
-const publicHeaderLinks = publicLinks.filter(({ to }) => to !== '/about');
-
 export default function PublicSite({ page }: { page: PublicPage }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -37,11 +35,50 @@ export default function PublicSite({ page }: { page: PublicPage }) {
   const menuRef = useRef<HTMLElement>(null);
   const navHidden = useScrollDirection(!menuOpen);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
+  const [selectedLanguage, setSelectedLanguage] = useState<'en-US' | 'pt-BR'>(() => (
+    localStorage.getItem('kui-language') === 'pt-BR' ? 'pt-BR' : 'en-US'
+  ));
   const title = publicLinks.find((link) => link.to === `/${page === 'home' ? '' : page}`)?.label || 'KUI';
 
   useEffect(() => {
     localStorage.setItem('kui-theme', dark ? 'dark' : 'light');
   }, [dark]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const focusableItems = Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
+    );
+    focusableItems[0]?.focus();
+
+    const handleMenuKeys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        menuToggleRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab' || focusableItems.length === 0) return;
+
+      const firstItem = focusableItems[0];
+      const lastItem = focusableItems[focusableItems.length - 1];
+      if (event.shiftKey && document.activeElement === firstItem) {
+        event.preventDefault();
+        lastItem.focus();
+      } else if (!event.shiftKey && document.activeElement === lastItem) {
+        event.preventDefault();
+        firstItem.focus();
+      }
+    };
+    document.addEventListener('keydown', handleMenuKeys);
+    return () => document.removeEventListener('keydown', handleMenuKeys);
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -55,22 +92,39 @@ export default function PublicSite({ page }: { page: PublicPage }) {
     return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
   }, [menuOpen]);
 
+  useEffect(() => {
+    const closeMenuOnWideScreen = () => {
+      if (window.innerWidth > 1100) setMenuOpen(false);
+    };
+    window.addEventListener('resize', closeMenuOnWideScreen);
+    return () => window.removeEventListener('resize', closeMenuOnWideScreen);
+  }, []);
+
   return (
     <div className={`public-site ${page === 'home' ? 'public-home' : ''} ${page === 'events' ? 'public-events' : ''} ${dark ? 'public-dark' : ''}`}>
-      <header className={`public-nav${navHidden ? ' public-nav-hidden' : ''}`}>
+      <header className={`public-nav${navHidden ? ' public-nav-hidden' : ''}${menuOpen ? ' public-nav-open' : ''}`}>
         <Link className="public-brand" to="/" aria-label="KUI home">
           <BrandLogo className="public-logo-image" />
           <span><strong>KUI</strong><small>INFORMATICS CLUB</small></span>
         </Link>
-        <button ref={menuToggleRef} className="public-menu-toggle" aria-label="Toggle menu" aria-expanded={menuOpen} aria-controls="public-main-nav" onClick={() => setMenuOpen((value) => !value)}>
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
+        <button ref={menuToggleRef} className="public-menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="public-main-nav" onClick={() => setMenuOpen((value) => !value)}>
+          <span className="public-menu-grid" aria-hidden="true">
+            {Array.from({ length: 9 }, (_, index) => <i key={index} />)}
+          </span>
         </button>
         <nav ref={menuRef} id="public-main-nav" className={menuOpen ? 'public-links open' : 'public-links'} aria-label="Main navigation">
-          {publicHeaderLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
-          <Link to="/about" onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === 'About' ? 'current' : ''}`}>About</Link>
-          <Link className="public-login" to="/login">Log in</Link>
-          <Link className="public-join" to="/register">Join the club <ArrowRight size={15} /></Link>
-          <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => setDark((value) => !value)}>{dark ? 'Light' : 'Dark'}</button>
+          <div className="public-menu-page-links">
+            {publicLinks.map(({ to, label }) => <Link key={to} to={to} onClick={() => setMenuOpen(false)} className={`public-nav-link ${title === label ? 'current' : ''}`}>{label}</Link>)}
+          </div>
+          <div className="public-menu-actions">
+            <Link className="public-login" to="/login" onClick={() => setMenuOpen(false)}>Log in</Link>
+            <Link className="public-join" to="/register" onClick={() => setMenuOpen(false)}>Join the club <ArrowRight size={15} /></Link>
+            <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => { setDark((value) => !value); setMenuOpen(false); }}>{dark ? 'Light' : 'Dark'}</button>
+          </div>
+          <div className="public-menu-languages" role="group" aria-label="Choose language">
+            <button type="button" className={selectedLanguage === 'en-US' ? 'selected' : ''} aria-label="Select English (United States)" aria-pressed={selectedLanguage === 'en-US'} onClick={() => { setSelectedLanguage('en-US'); localStorage.setItem('kui-language', 'en-US'); }}>🇺🇸</button>
+            <button type="button" className={selectedLanguage === 'pt-BR' ? 'selected' : ''} aria-label="Select Portuguese (Brazil)" aria-pressed={selectedLanguage === 'pt-BR'} onClick={() => { setSelectedLanguage('pt-BR'); localStorage.setItem('kui-language', 'pt-BR'); }}>🇧🇷</button>
+          </div>
         </nav>
       </header>
 
