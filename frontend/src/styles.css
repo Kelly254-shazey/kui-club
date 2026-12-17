@@ -3037,12 +3037,14 @@ button,a{touch-action:manipulation}
   text-decoration:underline;
 }
 .public-site .public-footer-main>p{
-  padding:14px 16px;
-  border:1px solid rgba(206,226,215,.13);
-  border-radius:12px;
-  background:rgba(38,48,44,.68);
-  color:#d5e2dc!important;
-  font-size:12px;
+  max-width:300px;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#b6c8c0!important;
+  font-size:13px;
+  line-height:1.6;
 }
 .public-site .public-footer .public-socials{gap:9px}
 .public-site .public-footer .public-socials a{
@@ -3071,7 +3073,7 @@ button,a{touch-action:manipulation}
   .public-site .public-footer-main{gap:12px}
   .public-site .public-footer-links{gap:7px}
   .public-site .public-footer-links a{min-height:0;padding:0}
-  .public-site .public-footer-main>p{padding:13px 14px}
+  .public-site .public-footer-main>p{padding:0}
   .public-site .public-footer .public-footer-bottom{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){
