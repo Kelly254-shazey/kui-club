@@ -35,9 +35,6 @@ export default function PublicSite({ page }: { page: PublicPage }) {
   const menuRef = useRef<HTMLElement>(null);
   const navHidden = useScrollDirection(!menuOpen);
   const [dark, setDark] = useState(() => localStorage.getItem('kui-theme') === 'dark');
-  const [selectedLanguage, setSelectedLanguage] = useState<'en-US' | 'pt-BR'>(() => (
-    localStorage.getItem('kui-language') === 'pt-BR' ? 'pt-BR' : 'en-US'
-  ));
   const title = publicLinks.find((link) => link.to === `/${page === 'home' ? '' : page}`)?.label || 'KUI';
 
   useEffect(() => {
@@ -120,10 +117,6 @@ export default function PublicSite({ page }: { page: PublicPage }) {
             <Link className="public-login" to="/login" onClick={() => setMenuOpen(false)}>Log in</Link>
             <Link className="public-join" to="/register" onClick={() => setMenuOpen(false)}>Join the club <ArrowRight size={15} /></Link>
             <button className="public-theme-toggle" aria-label="Toggle color theme" onClick={() => { setDark((value) => !value); setMenuOpen(false); }}>{dark ? 'Light' : 'Dark'}</button>
-          </div>
-          <div className="public-menu-languages" role="group" aria-label="Choose language">
-            <button type="button" className={selectedLanguage === 'en-US' ? 'selected' : ''} aria-label="Select English (United States)" aria-pressed={selectedLanguage === 'en-US'} onClick={() => { setSelectedLanguage('en-US'); localStorage.setItem('kui-language', 'en-US'); }}>🇺🇸</button>
-            <button type="button" className={selectedLanguage === 'pt-BR' ? 'selected' : ''} aria-label="Select Portuguese (Brazil)" aria-pressed={selectedLanguage === 'pt-BR'} onClick={() => { setSelectedLanguage('pt-BR'); localStorage.setItem('kui-language', 'pt-BR'); }}>🇧🇷</button>
           </div>
         </nav>
       </header>

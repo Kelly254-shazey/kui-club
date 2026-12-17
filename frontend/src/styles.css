@@ -3237,35 +3237,6 @@ button,a{touch-action:manipulation}
   background:#e8e1f6!important;
   color:#32177e!important;
 }
-.public-site .public-menu-languages{
-  display:flex;
-  flex:none;
-  justify-content:center;
-  gap:12px;
-  width:100%;
-  margin-top:18px;
-  padding-top:16px;
-  border-top:1px solid #eeeaf5;
-}
-.public-site .public-menu-languages button{
-  display:grid;
-  place-items:center;
-  width:54px;
-  height:42px;
-  padding:0;
-  border:2px solid transparent;
-  border-radius:11px;
-  background:#f7f6fa;
-  font-size:25px;
-  line-height:1;
-  cursor:pointer;
-  transition:background-color .18s ease,border-color .18s ease,transform .18s ease;
-}
-.public-site .public-menu-languages button:hover{transform:translateY(-2px)}
-.public-site .public-menu-languages button.selected{
-  border-color:#4525a5;
-  background:#f2effa;
-}
 .public-site .public-menu-toggle:focus-visible,
 .public-site .public-links :is(a,button):focus-visible{
   outline:2px solid #4525a5;
@@ -3311,13 +3282,11 @@ button,a{touch-action:manipulation}
     padding:7px 9px;
     font-size:14px;
   }
-  .public-site .public-menu-languages{margin-top:12px;padding-top:12px}
 }
 @media(prefers-reduced-motion:reduce){
   .public-site .public-menu-toggle,
   .public-site .public-links,
-  .public-site .public-links .public-nav-link,
-  .public-site .public-menu-languages button{transition:none}
+  .public-site .public-links .public-nav-link{transition:none}
 }
 @media(min-width:1101px){
   .public-site .public-menu-toggle{display:none!important}
@@ -3427,6 +3396,5 @@ button,a{touch-action:manipulation}
     font:800 12px/1.2 'DM Sans',sans-serif;
     white-space:nowrap;
   }
-  .public-site .public-nav .public-menu-languages{display:none}
 }
 
